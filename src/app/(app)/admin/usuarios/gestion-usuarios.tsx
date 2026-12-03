@@ -1,0 +1,298 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { PencilSquareIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { toast } from "sonner";
+import type { RolUsuario } from "@prisma/client";
+import { ETIQUETA_ROL_USUARIO, ROLES_USUARIO } from "@/lib/dominio";
+import { formatFechaHora } from "@/lib/fechas";
+import { Chip, clsBoton, cn, TituloTarjeta, Vacio } from "@/components/ui/basicos";
+import { Campo } from "@/components/ui/formulario";
+import { Modal } from "@/components/ui/modal";
+import { guardarUsuario } from "./actions";
+
+export type UsuarioFila = {
+  id: number;
+  name: string;
+  email: string;
+  rol: RolUsuario;
+  activo: boolean;
+  ultimoAcceso: Date | null;
+  sistemaIds: number[];
+};
+
+export type SistemaOpcion = { id: number; numero: number; nombre: string };
+
+const COLOR_ROL: Record<RolUsuario, string> = {
+  administrador: "bg-primario-suave text-primario-oscuro ring-red-200",
+  operador: "bg-sky-50 text-sky-800 ring-sky-200",
+  consulta: "bg-slate-100 text-slate-700 ring-slate-300",
+};
+
+const DESCRIPCION_ROL: Record<RolUsuario, string> = {
+  administrador: "Acceso total: usuarios, catálogo, configuración, auditoría y todos los sistemas.",
+  operador: "Gestiona revisión de anexos, inscripciones y responsables solo de los sistemas asignados.",
+  consulta: "Solo lectura y exportación de reportes.",
+};
+
+export function GestionUsuarios({
+  usuarios,
+  sistemas,
+  actorId,
+}: {
+  usuarios: UsuarioFila[];
+  sistemas: SistemaOpcion[];
+  actorId: number;
+}) {
+  const [editando, setEditando] = useState<UsuarioFila | "nuevo" | null>(null);
+  const nombreSistema = (id: number) => {
+    const s = sistemas.find((x) => x.id === id);
+    return s ? `${String(s.numero).padStart(2, "0")}. ${s.nombre}` : `#${id}`;
+  };
+
+  return (
+    <>
+      <TituloTarjeta
+        titulo="Usuarios del sistema"
+        descripcion={`${usuarios.length} usuario(s). Los operadores solo gestionan los sistemas que se les asignan.`}
+        acciones={
+          <button type="button" className={clsBoton("primario")} onClick={() => setEditando("nuevo")}>
+            <PlusIcon className="size-4" /> Nuevo usuario
+          </button>
+        }
+      />
+      {usuarios.length === 0 ? (
+        <Vacio titulo="No hay usuarios registrados." />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="tabla">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Correo</th>
+                <th>Rol</th>
+                <th>Sistemas asignados</th>
+                <th>Estado</th>
+                <th>Último acceso</th>
+                <th className="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {usuarios.map((u) => (
+                <tr key={u.id} className={cn(!u.activo && "opacity-60")}>
+                  <td className="font-medium text-slate-900">
+                    {u.name}
+                    {u.id === actorId && <span className="ml-2 text-xs font-normal text-slate-500">(usted)</span>}
+                  </td>
+                  <td className="text-slate-600">{u.email}</td>
+                  <td>
+                    <Chip className={COLOR_ROL[u.rol]}>{ETIQUETA_ROL_USUARIO[u.rol]}</Chip>
+                  </td>
+                  <td className="max-w-xs">
+                    {u.rol === "operador" ? (
+                      u.sistemaIds.length ? (
+                        <div className="flex flex-wrap gap-1">
+                          {u.sistemaIds.map((id) => (
+                            <Chip key={id}>{nombreSistema(id)}</Chip>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-amber-700">Sin sistemas: no podrá modificar datos</span>
+                      )
+                    ) : (
+                      <span className="text-xs text-slate-500">{u.rol === "administrador" ? "Todos" : "Solo lectura"}</span>
+                    )}
+                  </td>
+                  <td>
+                    {u.activo ? (
+                      <Chip className="bg-emerald-50 text-emerald-800 ring-emerald-300">Activo</Chip>
+                    ) : (
+                      <Chip className="bg-slate-100 text-slate-600 ring-slate-300">Inactivo</Chip>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap text-slate-600">{formatFechaHora(u.ultimoAcceso)}</td>
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      className={clsBoton("secundario", "sm")}
+                      onClick={() => setEditando(u)}
+                      aria-label={`Editar a ${u.name}`}
+                    >
+                      <PencilSquareIcon className="size-4" /> Editar
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Modal
+        abierto={editando !== null}
+        onCerrar={() => setEditando(null)}
+        titulo={editando === "nuevo" ? "Nuevo usuario" : "Editar usuario"}
+        descripcion={editando && editando !== "nuevo" ? editando.email : "Cree una cuenta de acceso al sistema."}
+        ancho="max-w-2xl"
+      >
+        {editando !== null && (
+          <FormularioUsuario
+            key={editando === "nuevo" ? "nuevo" : editando.id}
+            usuario={editando === "nuevo" ? null : editando}
+            sistemas={sistemas}
+            esUstedMismo={editando !== "nuevo" && editando.id === actorId}
+            onListo={() => setEditando(null)}
+          />
+        )}
+      </Modal>
+    </>
+  );
+}
+
+function FormularioUsuario({
+  usuario,
+  sistemas,
+  esUstedMismo,
+  onListo,
+}: {
+  usuario: UsuarioFila | null;
+  sistemas: SistemaOpcion[];
+  esUstedMismo: boolean;
+  onListo: () => void;
+}) {
+  const [rol, setRol] = useState<RolUsuario>(usuario?.rol ?? "consulta");
+  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [pendiente, iniciar] = useTransition();
+
+  function enviar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    iniciar(async () => {
+      const r = await guardarUsuario(fd);
+      if (r.ok) {
+        toast.success(r.datos ?? "Usuario guardado.");
+        onListo();
+      } else {
+        setErrores(r.campos ?? {});
+        toast.error(r.error);
+      }
+    });
+  }
+
+  return (
+    <form onSubmit={enviar} className="space-y-4" noValidate>
+      {usuario && <input type="hidden" name="id" value={usuario.id} />}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo etiqueta="Nombre completo" htmlFor="u-name" error={errores.name} requerido>
+          <input
+            id="u-name"
+            name="name"
+            defaultValue={usuario?.name}
+            className="campo"
+            maxLength={150}
+            aria-invalid={!!errores.name}
+            required
+          />
+        </Campo>
+        <Campo etiqueta="Correo institucional" htmlFor="u-email" error={errores.email} requerido>
+          <input
+            id="u-email"
+            name="email"
+            type="email"
+            defaultValue={usuario?.email}
+            className="campo"
+            maxLength={150}
+            autoComplete="off"
+            aria-invalid={!!errores.email}
+            required
+          />
+        </Campo>
+        <Campo
+          etiqueta="Rol"
+          htmlFor="u-rol"
+          error={errores.rol}
+          ayuda={esUstedMismo ? "No puede cambiar su propio rol." : DESCRIPCION_ROL[rol]}
+          requerido
+        >
+          <select
+            id="u-rol"
+            name="rol"
+            value={rol}
+            onChange={(e) => setRol(e.target.value as RolUsuario)}
+            className="campo"
+            disabled={esUstedMismo}
+          >
+            {ROLES_USUARIO.map((r) => (
+              <option key={r} value={r}>
+                {ETIQUETA_ROL_USUARIO[r]}
+              </option>
+            ))}
+          </select>
+          {esUstedMismo && <input type="hidden" name="rol" value={rol} />}
+        </Campo>
+        <Campo
+          etiqueta={usuario ? "Nueva contraseña" : "Contraseña"}
+          htmlFor="u-password"
+          error={errores.password}
+          ayuda={usuario ? "Déjela en blanco para mantener la actual." : "Mínimo 8 caracteres."}
+          requerido={!usuario}
+        >
+          <input
+            id="u-password"
+            name="password"
+            type="password"
+            className="campo"
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={72}
+            aria-invalid={!!errores.password}
+          />
+        </Campo>
+      </div>
+
+      {rol === "operador" && (
+        <fieldset className="rounded-lg border border-slate-200 p-3">
+          <legend className="px-1 text-sm font-medium text-slate-700">Sistemas que gestiona</legend>
+          {errores.sistemaIds && <p className="mb-2 text-xs text-red-600">{errores.sistemaIds}</p>}
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {sistemas.map((s) => (
+              <label key={s.id} className="flex items-start gap-2 rounded px-1 py-0.5 text-sm hover:bg-slate-50">
+                <input
+                  type="checkbox"
+                  name="sistemaIds"
+                  value={s.id}
+                  defaultChecked={usuario?.sistemaIds.includes(s.id)}
+                  className="mt-0.5 accent-primario"
+                />
+                <span>
+                  {String(s.numero).padStart(2, "0")}. {s.nombre}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          name="activo"
+          defaultChecked={usuario?.activo ?? true}
+          disabled={esUstedMismo}
+          className="accent-primario"
+        />
+        Usuario activo (puede iniciar sesión)
+        {esUstedMismo && <input type="hidden" name="activo" value="on" />}
+      </label>
+
+      <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+        <button type="button" className={clsBoton("secundario")} onClick={onListo} disabled={pendiente}>
+          Cancelar
+        </button>
+        <button type="submit" className={clsBoton("primario")} disabled={pendiente}>
+          {pendiente ? "Guardando…" : "Guardar"}
+        </button>
+      </div>
+    </form>
+  );
+}

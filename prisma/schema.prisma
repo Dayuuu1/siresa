@@ -1,0 +1,259 @@
+// SIRESA — Rendición de Cuentas y Transferencia (RCT) · Sección I: Sistemas Administrativos
+// GOBIERNO REGIONAL MADRE DE DIOS
+//
+// Modelo:  11 sistemas administrativos → 33 anexos → integrantes inscritos (formulario público)
+//          + responsables de cada sistema ante la Contraloría (con historial)
+//
+// La migración inicial agrega a mano (SQL) restricciones que Prisma no modela:
+//   - índice único parcial: 1 responsable principal vigente por sistema
+//   - índice único parcial: 1 asignación vigente por persona y sistema
+//   - CHECK de formatos (código Contraloría, DNI, celular, cupos)
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RolAsignacion {
+  principal
+  alterno
+  apoyo
+}
+
+/// Estados de la columna «Estado de revisión» del Consolidado
+enum EstadoRevision {
+  pendiente
+  en_revision
+  observado
+  conforme
+  no_aplica
+}
+
+enum EstadoInscripcion {
+  pendiente
+  confirmado
+  rechazado
+  retirado
+}
+
+enum RolUsuario {
+  administrador
+  operador
+  consulta
+}
+
+model SistemaAdministrativo {
+  id                Int      @id @default(autoincrement())
+  numero            Int      @unique @db.SmallInt
+  codigo            String   @unique @db.VarChar(10)
+  /// Ej. "Planeamiento Estratégico"
+  nombre            String   @db.VarChar(150)
+  /// Denominación en el formato. Ej. "Sistema Nacional de Planeamiento Estratégico"
+  denominacion      String   @db.VarChar(200)
+  enteRector        String   @map("ente_rector") @db.VarChar(200)
+  archivoFuente     String?  @map("archivo_fuente") @db.VarChar(200)
+  /// Unidad responsable principal. Ej. "SGPE – Sub Gerencia de Planeamiento y Estadística"
+  unidadResponsable String   @map("unidad_responsable") @db.VarChar(250)
+  dependeDe         String?  @map("depende_de") @db.VarChar(100)
+  icono             String   @db.VarChar(60)
+  activo            Boolean  @default(true)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  anexos       Anexo[]
+  responsables Responsable[]
+  usuarios     UserSistema[]
+
+  @@map("sistemas_administrativos")
+}
+
+/// Anexo RCT (hoja «Consolidado»): 33 en total.
+model Anexo {
+  id                  Int            @id @default(autoincrement())
+  sistemaId           Int            @map("sistema_id")
+  /// Ej. "2.3"
+  numero              String         @unique @db.VarChar(10)
+  orden               Int            @db.SmallInt
+  titulo              String         @db.VarChar(300)
+  informacion         String         @db.Text
+  fuente              String         @db.Text
+  baseNormativa       String         @map("base_normativa") @db.Text
+  enteRector          String         @map("ente_rector") @db.VarChar(200)
+  unidadResponsable   String         @map("unidad_responsable") @db.VarChar(250)
+  /// Unidades que aportan información (una por línea)
+  unidadesAportan     String?        @map("unidades_aportan") @db.Text
+  criterioAsignacion  String?        @map("criterio_asignacion") @db.Text
+  /// Casilleros de la hoja «Registro de integrantes» (referencial, no limita)
+  cuposReferencia     Int            @default(1) @map("cupos_referencia") @db.SmallInt
+  estadoRevision      EstadoRevision @default(pendiente) @map("estado_revision")
+  profesionalAsignado String?        @map("profesional_asignado") @db.VarChar(200)
+  fechaRevision       DateTime?      @map("fecha_revision") @db.Date
+  observaciones       String?        @db.Text
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+
+  sistema       SistemaAdministrativo @relation(fields: [sistemaId], references: [id], onDelete: Restrict)
+  inscripciones Inscripcion[]
+
+  @@index([sistemaId, orden])
+  @@map("anexos")
+}
+
+/// Integrante del equipo de transferencia (se registra por el formulario público).
+model Integrante {
+  id             Int      @id @default(autoincrement())
+  dni            String   @unique @db.Char(8)
+  nombres        String   @db.VarChar(100)
+  apellidos      String   @db.VarChar(100)
+  celular        String   @db.VarChar(15)
+  correo         String?  @db.VarChar(150)
+  cargo          String?  @db.VarChar(150)
+  /// Oficina / unidad orgánica donde labora
+  unidadOrganica String?  @map("unidad_organica") @db.VarChar(200)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  inscripciones Inscripcion[]
+
+  @@index([apellidos, nombres])
+  @@map("integrantes")
+}
+
+/// Integrante × anexo. Las del formulario público entran como «pendiente».
+model Inscripcion {
+  id            Int               @id @default(autoincrement())
+  integranteId  Int               @map("integrante_id")
+  anexoId       Int               @map("anexo_id")
+  estado        EstadoInscripcion @default(pendiente)
+  /// formulario | manual
+  origen        String            @default("formulario") @db.VarChar(20)
+  /// Copia de lo que la persona envió en el formulario (trazabilidad)
+  datosEnviados Json?             @map("datos_enviados")
+  /// Motivo de rechazo o de retiro
+  motivo        String?           @db.VarChar(255)
+  revisadoPorId Int?              @map("revisado_por")
+  revisadoEn    DateTime?         @map("revisado_en")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  integrante  Integrante @relation(fields: [integranteId], references: [id], onDelete: Cascade)
+  anexo       Anexo      @relation(fields: [anexoId], references: [id], onDelete: Restrict)
+  revisadoPor User?      @relation(fields: [revisadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([integranteId, anexoId])
+  @@index([anexoId, estado])
+  @@index([estado, createdAt])
+  @@map("inscripciones")
+}
+
+/// Responsable del sistema ante la plataforma de la Contraloría (código EA1283, etc.).
+model Persona {
+  id                Int       @id @default(autoincrement())
+  codigoContraloria String    @unique @map("codigo_contraloria") @db.VarChar(6)
+  dni               String?   @unique @db.Char(8)
+  nombres           String    @db.VarChar(100)
+  apellidos         String    @db.VarChar(100)
+  cargo             String?   @db.VarChar(150)
+  correo            String?   @db.VarChar(150)
+  telefono          String?   @db.VarChar(15)
+  activo            Boolean   @default(true)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deletedAt         DateTime? @map("deleted_at")
+
+  responsabilidades Responsable[]
+
+  @@index([apellidos, nombres])
+  @@map("personas")
+}
+
+/// Asignación persona × sistema. No se elimina: se da de baja (historial).
+model Responsable {
+  id                   Int           @id @default(autoincrement())
+  sistemaId            Int           @map("sistema_id")
+  personaId            Int           @map("persona_id")
+  rol                  RolAsignacion
+  documentoDesignacion String?       @map("documento_designacion") @db.VarChar(150)
+  archivoDesignacion   String?       @map("archivo_designacion") @db.VarChar(255)
+  fechaInicio          DateTime      @map("fecha_inicio") @db.Date
+  /// null = vigente. Fecha en que la baja surte efecto.
+  fechaFin             DateTime?     @map("fecha_fin") @db.Date
+  motivoBaja           String?       @map("motivo_baja") @db.VarChar(255)
+  registradoPorId      Int           @map("registrado_por")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  sistema       SistemaAdministrativo @relation(fields: [sistemaId], references: [id], onDelete: Restrict)
+  persona       Persona               @relation(fields: [personaId], references: [id], onDelete: Restrict)
+  registradoPor User                  @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
+
+  @@index([sistemaId, fechaFin])
+  @@index([personaId, fechaFin])
+  @@map("responsables_sistema")
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  name         String     @db.VarChar(150)
+  email        String     @unique @db.VarChar(150)
+  password     String     @db.VarChar(255)
+  rol          RolUsuario @default(consulta)
+  activo       Boolean    @default(true)
+  ultimoAcceso DateTime?  @map("ultimo_acceso")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  sistemas                UserSistema[]
+  responsablesRegistrados Responsable[]
+  inscripcionesRevisadas  Inscripcion[]
+  actividades             Actividad[]
+
+  @@map("users")
+}
+
+/// Sistemas que gestiona un usuario con rol `operador`.
+model UserSistema {
+  userId    Int @map("user_id")
+  sistemaId Int @map("sistema_id")
+
+  user    User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sistema SistemaAdministrativo @relation(fields: [sistemaId], references: [id], onDelete: Cascade)
+
+  @@id([userId, sistemaId])
+  @@map("user_sistema")
+}
+
+/// Parámetros editables (inscripción abierta, fecha de cierre, etc.)
+model Configuracion {
+  clave     String   @id @db.VarChar(60)
+  valor     String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("configuracion")
+}
+
+/// Log de auditoría (misma estructura que spatie/laravel-activitylog).
+model Actividad {
+  id          Int      @id @default(autoincrement())
+  logName     String   @default("default") @map("log_name") @db.VarChar(50)
+  /// created | updated | deleted | baja | restored | login | confirmado | rechazado
+  event       String   @db.VarChar(30)
+  description String   @db.Text
+  subjectType String?  @map("subject_type") @db.VarChar(60)
+  subjectId   Int?     @map("subject_id")
+  causerId    Int?     @map("causer_id")
+  properties  Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  causer User? @relation(fields: [causerId], references: [id], onDelete: SetNull)
+
+  @@index([subjectType, subjectId])
+  @@index([causerId])
+  @@index([createdAt])
+  @@map("activity_log")
+}

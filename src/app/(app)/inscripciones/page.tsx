@@ -1,0 +1,196 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { EstadoInscripcion, Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { requireUsuario } from "@/lib/auth/usuario";
+import { leerPaginacion, param } from "@/lib/acciones";
+import { ESTADOS_INSCRIPCION, ETIQUETA_ESTADO_INSCRIPCION, etiquetaSistema } from "@/lib/dominio";
+import { esOperador, puedeGestionarInscripcion } from "@/lib/permisos";
+import { EncabezadoPagina, EnlaceBoton, Tarjeta, Vacio, clsBoton } from "@/components/ui/basicos";
+import { Paginacion } from "@/components/ui/paginacion";
+import { diferenciasDatos } from "@/components/inscripciones/diferencias";
+import { TablaInscripciones, type FilaInscripcion } from "./tabla-inscripciones";
+
+export const metadata: Metadata = { title: "Inscripciones" };
+
+export default async function InscripcionesPage({ searchParams }: PageProps<"/inscripciones">) {
+  const usuario = await requireUsuario();
+  const sp = await searchParams;
+  const { pagina, porPagina, skip } = leerPaginacion(sp);
+
+  const estadoParam = param(sp, "estado") || "pendiente";
+  const estado = (ESTADOS_INSCRIPCION as readonly string[]).includes(estadoParam) ? (estadoParam as EstadoInscripcion) : null;
+  const sistemaId = Number(param(sp, "sistema")) || null;
+  const anexoId = Number(param(sp, "anexo")) || null;
+  const q = param(sp, "q").slice(0, 80);
+  // El operador ve por defecto solo sus sistemas (mismo criterio que el contador del menú).
+  const soloMios = esOperador(usuario) && param(sp, "ambito") !== "todos";
+
+  const palabras = q.split(/\s+/).filter(Boolean).slice(0, 5);
+  // Con «solo mis sistemas», un sistema ajeno elegido en el filtro no devuelve resultados.
+  const filtroSistema: Prisma.IntFilter | number | undefined = soloMios
+    ? sistemaId
+      ? usuario.sistemaIds.includes(sistemaId)
+        ? sistemaId
+        : -1
+      : { in: usuario.sistemaIds }
+    : (sistemaId ?? undefined);
+  const where: Prisma.InscripcionWhereInput = {
+    ...(estado ? { estado } : {}),
+    ...(anexoId ? { anexoId } : {}),
+    ...(filtroSistema !== undefined ? { anexo: { sistemaId: filtroSistema } } : {}),
+    ...(palabras.length
+      ? {
+          integrante: {
+            AND: palabras.map((p) => ({
+              OR: [
+                { dni: { contains: p } },
+                { nombres: { contains: p, mode: "insensitive" as const } },
+                { apellidos: { contains: p, mode: "insensitive" as const } },
+              ],
+            })),
+          },
+        }
+      : {}),
+  };
+
+  const [total, filas, sistemas] = await Promise.all([
+    prisma.inscripcion.count({ where }),
+    prisma.inscripcion.findMany({
+      where,
+      // Bandeja de pendientes: primero las más antiguas (orden de llegada)
+      orderBy: [{ createdAt: estado === "pendiente" ? "asc" : "desc" }, { id: "asc" }],
+      skip,
+      take: porPagina,
+      include: {
+        integrante: true,
+        anexo: { include: { sistema: { select: { numero: true, nombre: true } } } },
+        revisadoPor: { select: { name: true } },
+      },
+    }),
+    prisma.sistemaAdministrativo.findMany({
+      orderBy: { numero: "asc" },
+      include: { anexos: { orderBy: { orden: "asc" }, select: { id: true, numero: true, titulo: true } } },
+    }),
+  ]);
+
+  const datos: FilaInscripcion[] = filas.map((f) => ({
+    id: f.id,
+    estado: f.estado,
+    origen: f.origen,
+    createdAt: f.createdAt,
+    motivo: f.motivo,
+    revisadoPor: f.revisadoPor?.name ?? null,
+    revisadoEn: f.revisadoEn,
+    puedeGestionar: puedeGestionarInscripcion(usuario, f.anexo),
+    integrante: {
+      id: f.integrante.id,
+      dni: f.integrante.dni,
+      nombres: f.integrante.nombres,
+      apellidos: f.integrante.apellidos,
+      celular: f.integrante.celular,
+      correo: f.integrante.correo,
+      cargo: f.integrante.cargo,
+      unidadOrganica: f.integrante.unidadOrganica,
+    },
+    anexo: { id: f.anexo.id, numero: f.anexo.numero, titulo: f.anexo.titulo },
+    sistema: etiquetaSistema(f.anexo.sistema),
+    diferencias: diferenciasDatos(f.datosEnviados, f.integrante),
+  }));
+
+  const hayFiltros = estadoParam !== "pendiente" || sistemaId || anexoId || q;
+
+  return (
+    <>
+      <EncabezadoPagina
+        titulo="Inscripciones"
+        subtitulo="Solicitudes recibidas por el formulario público y registros de la comisión. Confirme o rechace cada inscripción."
+        acciones={
+          <EnlaceBoton href="/inscripcion" variante="secundario" target="_blank" rel="noopener">
+            Abrir formulario público
+          </EnlaceBoton>
+        }
+      />
+
+      <Tarjeta className="mb-4 p-4">
+        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+          <input type="hidden" name="porPagina" value={porPagina} />
+          {esOperador(usuario) && <input type="hidden" name="ambito" value={soloMios ? "" : "todos"} />}
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Estado</span>
+            <select name="estado" defaultValue={estado ?? "todos"} className="campo">
+              {ESTADOS_INSCRIPCION.map((e) => (
+                <option key={e} value={e}>
+                  {ETIQUETA_ESTADO_INSCRIPCION[e]}
+                </option>
+              ))}
+              <option value="todos">Todos</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Sistema</span>
+            <select name="sistema" defaultValue={sistemaId ?? ""} className="campo">
+              <option value="">Todos</option>
+              {sistemas.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {etiquetaSistema(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Anexo</span>
+            <select name="anexo" defaultValue={anexoId ?? ""} className="campo">
+              <option value="">Todos</option>
+              {sistemas.map((s) => (
+                <optgroup key={s.id} label={etiquetaSistema(s)}>
+                  {s.anexos.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.numero} · {a.titulo.length > 60 ? `${a.titulo.slice(0, 60)}…` : a.titulo}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Buscar</span>
+            <input type="search" name="q" defaultValue={q} placeholder="DNI, nombres o apellidos" className="campo" />
+          </label>
+          <div className="flex items-end gap-2">
+            <button type="submit" className={clsBoton("primario")}>
+              Filtrar
+            </button>
+            {hayFiltros && (
+              <Link href="/inscripciones" className={clsBoton("fantasma")}>
+                Limpiar
+              </Link>
+            )}
+          </div>
+        </form>
+        {esOperador(usuario) && (
+          <p className="mt-3 text-xs text-slate-500">
+            {soloMios ? "Mostrando solo los sistemas que usted gestiona. " : "Mostrando todos los sistemas (solo puede gestionar los suyos). "}
+            <Link
+              href={`/inscripciones?ambito=${soloMios ? "todos" : ""}&estado=${estado ?? "todos"}`}
+              className="font-medium text-primario hover:underline"
+            >
+              {soloMios ? "Ver todos los sistemas" : "Ver solo mis sistemas"}
+            </Link>
+          </p>
+        )}
+      </Tarjeta>
+
+      <Tarjeta>
+        {datos.length === 0 ? (
+          <Vacio titulo={estado === "pendiente" && !hayFiltros ? "No hay inscripciones pendientes de revisión." : "No hay inscripciones con estos filtros."}>
+            Comparta el enlace del formulario público para recibir inscripciones.
+          </Vacio>
+        ) : (
+          <TablaInscripciones filas={datos} />
+        )}
+        <Paginacion total={total} pagina={pagina} porPagina={porPagina} />
+      </Tarjeta>
+    </>
+  );
+}

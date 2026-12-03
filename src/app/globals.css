@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* Paleta institucional (coherente con la plataforma de la Contraloría) */
+@theme {
+  --color-primario: #d32f2f;
+  --color-primario-oscuro: #b71c1c;
+  --color-primario-suave: #fdecea;
+  --color-fondo: #f1f5f9;
+  --color-cabecera: #e2e8f0;
+  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-fondo);
+  color: #0f172a;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tablas: encabezado #E2E8F0, mayúsculas, semibold */
+.tabla {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+.tabla thead th {
+  background: var(--color-cabecera);
+  color: #334155;
+  text-transform: uppercase;
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  white-space: nowrap;
+}
+.tabla tbody td {
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+.tabla tbody tr:hover td {
+  background: #f8fafc;
+}
+
+/* Controles de formulario */
+.campo {
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: #0f172a;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.campo:focus {
+  outline: none;
+  border-color: var(--color-primario);
+  box-shadow: 0 0 0 3px rgb(211 47 47 / 0.15);
+}
+.campo[aria-invalid="true"] {
+  border-color: #dc2626;
+}
+.campo:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+dialog::backdrop {
+  background: rgb(15 23 42 / 0.55);
+}
+
+@media print {
+  .no-imprimir {
+    display: none !important;
+  }
+}

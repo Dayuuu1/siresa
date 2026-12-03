@@ -1,0 +1,49 @@
+# SIRESA — servicios
+#   Desarrollo (solo base de datos):   docker compose up -d db
+#   Producción (app + base de datos):  docker compose --profile app up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: siresa-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-siresa}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-siresa_local}
+      POSTGRES_DB: ${DB_NAME:-siresa}
+      TZ: America/Lima
+      PGTZ: America/Lima
+    ports:
+      - "${DB_PORT:-5434}:5432"
+    volumes:
+      - siresa_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-siresa} -d ${DB_NAME:-siresa}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: siresa-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-siresa}:${DB_PASSWORD:-siresa_local}@db:5432/${DB_NAME:-siresa}?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:?Defina SESSION_SECRET en .env}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      STORAGE_DIR: /app/storage
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TZ: America/Lima
+      NODE_ENV: production
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - siresa_storage:/app/storage
+
+volumes:
+  siresa_pgdata:
+  siresa_storage:
