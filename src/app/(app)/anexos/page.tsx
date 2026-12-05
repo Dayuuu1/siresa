@@ -119,7 +119,7 @@ export default async function AnexosPage({ searchParams }: PageProps<"/anexos">)
           </Vacio>
         ) : (
           <div className="desplazable">
-            <table className="tabla tabla-apilable md:min-w-[1040px]">
+            <table className="tabla tabla-apilable md:min-w-[1000px]">
               <thead>
                 <tr>
                   <th>Anexo</th>

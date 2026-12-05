@@ -93,13 +93,12 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
                 </th>
               )}
               <th>Fecha</th>
-              <th>DNI</th>
               <th>Apellidos y nombres</th>
               <th>Contacto</th>
-              <th>Cargo / unidad orgánica</th>
+              <th className="md:max-2xl:hidden">Cargo / unidad orgánica</th>
               <th>Anexo</th>
               <th>Estado</th>
-              {hayGestion && <th className="text-right">Acciones</th>}
+              {hayGestion && <th className="columna-acciones text-right">Acciones</th>}
             </tr>
           </thead>
           <tbody>
@@ -124,15 +123,12 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
                     <div className="text-slate-400">{f.origen === "manual" ? "Registro manual" : "Formulario"}</div>
                   </div>
                 </td>
-                <td data-label="DNI" className="ocultar-movil tabular-nums">
-                  {f.integrante.dni}
-                </td>
                 <td className="celda-principal min-w-48">
                   <div>
                     <Link href={`/integrantes/${f.integrante.id}`} className="font-medium text-slate-900 hover:text-primario">
                       {f.integrante.apellidos}, {f.integrante.nombres}
                     </Link>
-                    <span className="block text-xs text-slate-500 tabular-nums md:hidden">DNI {f.integrante.dni}</span>
+                    <span className="block text-xs text-slate-500 tabular-nums">DNI {f.integrante.dni}</span>
                     {f.diferencias.length > 0 && <DetalleDiferencias diferencias={f.diferencias} />}
                   </div>
                 </td>
@@ -141,16 +137,20 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
                     <a href={`tel:${f.integrante.celular}`} className="tabular-nums text-slate-700 hover:underline">
                       {f.integrante.celular}
                     </a>
-                    {f.integrante.correo && <div className="break-all text-slate-500">{f.integrante.correo}</div>}
+                    {f.integrante.correo && (
+                      <div className="break-all text-slate-500 md:max-w-44 md:truncate md:break-normal" title={f.integrante.correo}>
+                        {f.integrante.correo}
+                      </div>
+                    )}
                   </div>
                 </td>
-                <td data-label="Cargo / unidad" className="min-w-40 text-xs text-slate-600">
+                <td data-label="Cargo / unidad" className="min-w-40 text-xs text-slate-600 md:max-2xl:hidden">
                   <div>
                     {f.integrante.cargo ?? "—"}
                     {f.integrante.unidadOrganica && <div className="text-slate-500">{f.integrante.unidadOrganica}</div>}
                   </div>
                 </td>
-                <td data-label="Anexo" className="min-w-56 text-xs">
+                <td data-label="Anexo" className="min-w-48 text-xs">
                   <div>
                     <Link href={`/anexos/${f.anexo.id}`} className="font-medium text-slate-900 hover:text-primario">
                       {f.anexo.numero} · {f.anexo.titulo.length > 55 ? `${f.anexo.titulo.slice(0, 55)}…` : f.anexo.titulo}
@@ -171,7 +171,7 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
                   </div>
                 </td>
                 {hayGestion && (
-                  <td className="celda-acciones">
+                  <td className="celda-acciones columna-acciones">
                     <div className="flex justify-end">
                       {f.puedeGestionar ? (
                         <AccionesInscripcion

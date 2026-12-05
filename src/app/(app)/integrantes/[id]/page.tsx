@@ -108,7 +108,7 @@ export default async function IntegrantePage({ params }: PageProps<"/integrantes
                     <th>Estado</th>
                     <th>Registro</th>
                     <th>Revisión</th>
-                    <th className="text-right">Acciones</th>
+                    <th className="columna-acciones text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -159,7 +159,7 @@ export default async function IntegrantePage({ params }: PageProps<"/integrantes
                             "—"
                           )}
                         </td>
-                        <td className="celda-acciones">
+                        <td className="celda-acciones columna-acciones">
                           <div className="flex justify-end">
                             {puedeGestionarInscripcion(usuario, ins.anexo) ? (
                               <AccionesInscripcion
