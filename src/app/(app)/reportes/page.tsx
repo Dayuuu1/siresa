@@ -28,12 +28,14 @@ function TarjetaReporte({
   children: React.ReactNode;
 }) {
   return (
-    <Tarjeta className="flex flex-col p-5">
-      <div className="flex items-start gap-3">
-        <span className="rounded-lg bg-primario-suave p-2 text-primario">{icono}</span>
+    <Tarjeta className="flex flex-col p-4 sm:p-5">
+      <div className="flex items-start gap-3.5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-slate-50 text-slate-500 ring-1 ring-slate-200 ring-inset [&_svg]:size-5">
+          {icono}
+        </span>
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>
-          <p className="mt-1 text-sm text-slate-600">{descripcion}</p>
+          <h2 className="text-[15px] font-semibold text-slate-900">{titulo}</h2>
+          <p className="mt-1 text-[13px] leading-5 text-slate-600">{descripcion}</p>
           {detalle && <p className="mt-2 text-xs text-slate-500">{detalle}</p>}
         </div>
       </div>
@@ -74,7 +76,7 @@ export default async function ReportesPage() {
         migas={[{ href: "/", texto: "Inicio" }, { texto: "Reportes" }]}
       />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 sm:gap-4 xl:grid-cols-2 2xl:grid-cols-3">
         <TarjetaReporte
           icono={<TableCellsIcon className="size-6" />}
           titulo="Consolidado RCT (Excel)"
@@ -110,7 +112,7 @@ export default async function ReportesPage() {
         >
           <form action="/api/reportes/integrantes" method="get" className="flex w-full flex-wrap items-end gap-3">
             <label className="min-w-56 flex-1 text-sm text-slate-700">
-              <span className="mb-1 block font-medium">Sistema</span>
+              <span className="mb-1.5 block text-[13px] font-medium">Sistema</span>
               <select name="sistemaId" className="campo" defaultValue="">
                 <option value="">Todos los sistemas</option>
                 {sistemas.map((s) => (

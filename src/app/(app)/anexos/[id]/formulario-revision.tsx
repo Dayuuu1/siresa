@@ -33,7 +33,7 @@ export function FormularioRevision({
   };
 
   return (
-    <form action={enviar} className="space-y-4 px-5 py-4">
+    <form action={enviar} className="space-y-4 px-4 py-4 sm:px-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo etiqueta="Estado de revisión" htmlFor="estadoRevision" requerido error={errores.estadoRevision}>
           <select

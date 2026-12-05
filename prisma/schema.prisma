@@ -1,13 +1,15 @@
 // SIRESA — Rendición de Cuentas y Transferencia (RCT) · Sección I: Sistemas Administrativos
 // GOBIERNO REGIONAL MADRE DE DIOS
 //
-// Modelo:  11 sistemas administrativos → 33 anexos → integrantes inscritos (formulario público)
+// Modelo:  sistemas administrativos → anexos → integrantes inscritos (formulario público)
 //          + responsables de cada sistema ante la Contraloría (con historial)
+//          Consolidado V.2: 7 sistemas activos (02 a 08) y 25 anexos. Los sistemas que
+//          salieron del consolidado quedan inactivos (se conservan anexos e inscripciones).
 //
-// La migración inicial agrega a mano (SQL) restricciones que Prisma no modela:
+// Las migraciones agregan a mano (SQL) restricciones que Prisma no modela:
 //   - índice único parcial: 1 responsable principal vigente por sistema
 //   - índice único parcial: 1 asignación vigente por persona y sistema
-//   - CHECK de formatos (código Contraloría, DNI, celular, cupos)
+//   - CHECK de formatos (código Contraloría, DNI, celular, cupos, slug del enlace)
 
 generator client {
   provider      = "prisma-client-js"
@@ -61,6 +63,11 @@ model SistemaAdministrativo {
   unidadResponsable String   @map("unidad_responsable") @db.VarChar(250)
   dependeDe         String?  @map("depende_de") @db.VarChar(100)
   icono             String   @db.VarChar(60)
+  /// Enlace propio de inscripción: /inscripcion/{slug}. Ej. "tesoreria"
+  slug              String   @unique @db.VarChar(60)
+  /// Enlace al formato de anexos del sistema (Google Drive, etc.)
+  enlaceFormato     String?  @map("enlace_formato") @db.VarChar(500)
+  /// Inactivo: no aparece en el formulario, el resumen ni los reportes (conserva su historial)
   activo            Boolean  @default(true)
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")

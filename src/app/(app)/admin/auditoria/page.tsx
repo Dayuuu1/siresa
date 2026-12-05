@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth/usuario";
 import { leerPaginacion, param } from "@/lib/acciones";
 import { esFechaISOValida, formatFechaHora } from "@/lib/fechas";
-import { Chip, clsBoton, Tarjeta, TituloTarjeta, Vacio } from "@/components/ui/basicos";
+import { Chip, clsBoton, Tarjeta, TituloTarjeta, Vacio, type TonoChip } from "@/components/ui/basicos";
+import { FiltrosPlegables } from "@/components/ui/filtros";
 import { Paginacion } from "@/components/ui/paginacion";
 
 export const metadata: Metadata = { title: "Auditoría" };
@@ -23,15 +24,15 @@ const ETIQUETA_EVENTO: Record<string, string> = {
   retirado: "Retiro",
 };
 
-const COLOR_EVENTO: Record<string, string> = {
-  created: "bg-emerald-50 text-emerald-800 ring-emerald-300",
-  updated: "bg-sky-50 text-sky-800 ring-sky-300",
-  deleted: "bg-red-50 text-red-700 ring-red-300",
-  baja: "bg-amber-50 text-amber-800 ring-amber-300",
-  rechazado: "bg-red-50 text-red-700 ring-red-300",
-  retirado: "bg-slate-100 text-slate-700 ring-slate-300",
-  confirmado: "bg-emerald-50 text-emerald-800 ring-emerald-300",
-  login: "bg-slate-50 text-slate-600 ring-slate-200",
+const TONO_EVENTO: Record<string, TonoChip> = {
+  created: "exito",
+  updated: "info",
+  deleted: "peligro",
+  baja: "alerta",
+  rechazado: "peligro",
+  retirado: "inactivo",
+  confirmado: "exito",
+  login: "neutro",
 };
 
 const ETIQUETA_TIPO: Record<string, string> = {
@@ -142,20 +143,21 @@ export default async function AuditoriaPage({ searchParams }: PageProps<"/admin/
   const hayFiltros = Boolean(evento || tipo || usuario || desde || hasta || q);
 
   return (
-    <Tarjeta>
+    <Tarjeta className="overflow-hidden">
       <TituloTarjeta
         titulo="Log de auditoría"
         descripcion="Quién creó, modificó, dio de baja, confirmó o eliminó qué y cuándo (hora de Lima)."
       />
-      <form method="get" className="grid gap-3 border-b border-slate-200 px-5 py-4 sm:grid-cols-2 lg:grid-cols-6">
+      <FiltrosPlegables activos={hayFiltros} claseBoton="border-b border-slate-200 px-4 py-3">
+      <form method="get" className="grid gap-3 border-b border-slate-200 bg-slate-50/50 px-4 py-4 sm:grid-cols-2 sm:px-5 xl:grid-cols-6">
         <input type="hidden" name="porPagina" value={porPagina} />
-        <label className="text-xs font-medium text-slate-600 lg:col-span-2">
+        <label className="text-[13px] font-medium text-slate-700 xl:col-span-2">
           Buscar en la descripción
-          <input name="q" defaultValue={q} placeholder="DNI, nombre, anexo…" className="campo mt-1" />
+          <input name="q" defaultValue={q} placeholder="DNI, nombre, anexo…" className="campo mt-1.5" />
         </label>
-        <label className="text-xs font-medium text-slate-600">
+        <label className="text-[13px] font-medium text-slate-700">
           Evento
-          <select name="evento" defaultValue={evento} className="campo mt-1">
+          <select name="evento" defaultValue={evento} className="campo mt-1.5">
             <option value="">Todos</option>
             {eventos.map((e) => (
               <option key={e.event} value={e.event}>
@@ -164,9 +166,9 @@ export default async function AuditoriaPage({ searchParams }: PageProps<"/admin/
             ))}
           </select>
         </label>
-        <label className="text-xs font-medium text-slate-600">
+        <label className="text-[13px] font-medium text-slate-700">
           Tipo
-          <select name="tipo" defaultValue={tipo} className="campo mt-1">
+          <select name="tipo" defaultValue={tipo} className="campo mt-1.5">
             <option value="">Todos</option>
             {tipos.map((t) =>
               t.subjectType ? (
@@ -177,9 +179,9 @@ export default async function AuditoriaPage({ searchParams }: PageProps<"/admin/
             )}
           </select>
         </label>
-        <label className="text-xs font-medium text-slate-600 lg:col-span-2">
+        <label className="text-[13px] font-medium text-slate-700 xl:col-span-2">
           Usuario
-          <select name="usuario" defaultValue={usuario} className="campo mt-1">
+          <select name="usuario" defaultValue={usuario} className="campo mt-1.5">
             <option value="">Todos</option>
             <option value="publico">Formulario público (sin sesión)</option>
             {usuarios.map((u) => (
@@ -189,15 +191,15 @@ export default async function AuditoriaPage({ searchParams }: PageProps<"/admin/
             ))}
           </select>
         </label>
-        <label className="text-xs font-medium text-slate-600">
+        <label className="text-[13px] font-medium text-slate-700">
           Desde
-          <input type="date" name="desde" defaultValue={desde} className="campo mt-1" />
+          <input type="date" name="desde" defaultValue={desde} className="campo mt-1.5" />
         </label>
-        <label className="text-xs font-medium text-slate-600">
+        <label className="text-[13px] font-medium text-slate-700">
           Hasta
-          <input type="date" name="hasta" defaultValue={hasta} className="campo mt-1" />
+          <input type="date" name="hasta" defaultValue={hasta} className="campo mt-1.5" />
         </label>
-        <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
+        <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-6">
           <button type="submit" className={clsBoton("primario")}>
             Filtrar
           </button>
@@ -208,12 +210,13 @@ export default async function AuditoriaPage({ searchParams }: PageProps<"/admin/
           )}
         </div>
       </form>
+      </FiltrosPlegables>
 
       {registros.length === 0 ? (
         <Vacio titulo={hayFiltros ? "No hay registros que coincidan con los filtros." : "Aún no hay actividad registrada."} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="tabla">
+        <div className="desplazable">
+          <table className="tabla tabla-apilable">
             <thead>
               <tr>
                 <th>Fecha y hora</th>
@@ -226,13 +229,15 @@ export default async function AuditoriaPage({ searchParams }: PageProps<"/admin/
             <tbody>
               {registros.map((r) => (
                 <tr key={r.id}>
-                  <td className="whitespace-nowrap tabular-nums text-slate-600">{formatFechaHora(r.createdAt)}</td>
-                  <td className="min-w-36">
+                  <td data-label="Fecha y hora" className="whitespace-nowrap tabular-nums text-slate-600">
+                    {formatFechaHora(r.createdAt)}
+                  </td>
+                  <td data-label="Usuario" className="min-w-36">
                     {r.causer ? (
-                      <>
+                      <span>
                         <span className="block text-slate-900">{r.causer.name}</span>
-                        <span className="block text-xs text-slate-500">{r.causer.email}</span>
-                      </>
+                        <span className="block text-xs break-all text-slate-500">{r.causer.email}</span>
+                      </span>
                     ) : r.causerId === null && r.logName === "inscripcion_publica" ? (
                       <span className="text-slate-600">Formulario público</span>
                     ) : r.causerId === null ? (
@@ -241,16 +246,22 @@ export default async function AuditoriaPage({ searchParams }: PageProps<"/admin/
                       <span className="text-slate-500">Usuario #{r.causerId}</span>
                     )}
                   </td>
-                  <td>
-                    <Chip className={COLOR_EVENTO[r.event]}>{ETIQUETA_EVENTO[r.event] ?? r.event}</Chip>
+                  <td data-label="Evento">
+                    <span>
+                      <Chip tono={TONO_EVENTO[r.event] ?? "neutro"}>{ETIQUETA_EVENTO[r.event] ?? r.event}</Chip>
+                    </span>
                   </td>
-                  <td className="whitespace-nowrap text-slate-600">
-                    {r.subjectType ? (ETIQUETA_TIPO[r.subjectType] ?? r.subjectType) : "—"}
-                    {r.subjectId ? <span className="ml-1 text-xs text-slate-400">#{r.subjectId}</span> : null}
+                  <td data-label="Tipo" className="whitespace-nowrap text-slate-600">
+                    <span>
+                      {r.subjectType ? (ETIQUETA_TIPO[r.subjectType] ?? r.subjectType) : "—"}
+                      {r.subjectId ? <span className="ml-1 text-xs text-slate-400">#{r.subjectId}</span> : null}
+                    </span>
                   </td>
-                  <td className="min-w-72 text-slate-800">
-                    {r.description}
-                    <DetalleCambios properties={r.properties} />
+                  <td className="celda-principal min-w-72 text-slate-800">
+                    <div>
+                      {r.description}
+                      <DetalleCambios properties={r.properties} />
+                    </div>
                   </td>
                 </tr>
               ))}

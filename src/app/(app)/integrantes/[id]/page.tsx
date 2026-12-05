@@ -82,26 +82,26 @@ export default async function IntegrantePage({ params }: PageProps<"/integrantes
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <Tarjeta className="self-start">
           <TituloTarjeta titulo="Datos del integrante" />
-          <dl className="divide-y divide-slate-100 px-5 py-2 text-sm">
+          <dl className="divide-y divide-slate-100 px-4 py-1 text-sm sm:px-5">
             {campos.map(([etiqueta, valor]) => (
-              <div key={etiqueta} className="grid grid-cols-[9rem_1fr] gap-3 py-2">
-                <dt className="text-slate-500">{etiqueta}</dt>
-                <dd className="break-words text-slate-900">{valor}</dd>
+              <div key={etiqueta} className="grid grid-cols-[minmax(6rem,8.5rem)_minmax(0,1fr)] gap-3 py-2.5">
+                <dt className="text-[13px] text-slate-500">{etiqueta}</dt>
+                <dd className="wrap-break-word text-slate-900">{valor}</dd>
               </div>
             ))}
           </dl>
         </Tarjeta>
 
-        <Tarjeta>
+        <Tarjeta className="min-w-0 overflow-hidden">
           <TituloTarjeta titulo="Inscripciones" descripcion="Anexos en los que participa o solicitó participar." />
           {integrante.inscripciones.length === 0 ? (
             <Vacio titulo="Sin inscripciones." />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="tabla">
+            <div className="desplazable">
+              <table className="tabla tabla-apilable">
                 <thead>
                   <tr>
                     <th>Anexo</th>
@@ -116,13 +116,16 @@ export default async function IntegrantePage({ params }: PageProps<"/integrantes
                     const diferencias = diferenciasDatos(ins.datosEnviados, datos);
                     return (
                       <tr key={ins.id}>
-                        <td className="min-w-56 text-xs">
-                          <Link href={`/anexos/${ins.anexo.id}`} className="font-medium text-slate-900 hover:text-primario hover:underline">
-                            {ins.anexo.numero} · {ins.anexo.titulo}
-                          </Link>
-                          <div className="text-slate-500">{etiquetaSistema(ins.anexo.sistema)}</div>
+                        <td className="celda-principal min-w-56 text-xs">
+                          <div>
+                            <Link href={`/anexos/${ins.anexo.id}`} className="text-sm font-medium text-slate-900 hover:text-primario md:text-xs">
+                              {ins.anexo.numero} · {ins.anexo.titulo}
+                            </Link>
+                            <div className="text-slate-500">{etiquetaSistema(ins.anexo.sistema)}</div>
+                          </div>
                         </td>
-                        <td className="text-xs">
+                        <td data-label="Estado" className="text-xs">
+                          <div>
                           <BadgeEstadoInscripcion estado={ins.estado} />
                           {ins.motivo && <div className="mt-1 max-w-48 text-slate-600">Motivo: {ins.motivo}</div>}
                           {diferencias.length > 0 && (
@@ -138,22 +141,25 @@ export default async function IntegrantePage({ params }: PageProps<"/integrantes
                               </ul>
                             </details>
                           )}
+                          </div>
                         </td>
-                        <td className="whitespace-nowrap text-xs text-slate-600">
-                          {formatFechaHora(ins.createdAt)}
-                          <div className="text-slate-400">{ins.origen === "manual" ? "Registro manual" : "Formulario"}</div>
+                        <td data-label="Registro" className="whitespace-nowrap text-xs text-slate-600">
+                          <div>
+                            {formatFechaHora(ins.createdAt)}
+                            <div className="text-slate-400">{ins.origen === "manual" ? "Registro manual" : "Formulario"}</div>
+                          </div>
                         </td>
-                        <td className="whitespace-nowrap text-xs text-slate-600">
+                        <td data-label="Revisión" className="whitespace-nowrap text-xs text-slate-600">
                           {ins.revisadoPor ? (
-                            <>
+                            <div>
                               {ins.revisadoPor.name}
                               {ins.revisadoEn && <div className="text-slate-400">{formatFechaHora(ins.revisadoEn)}</div>}
-                            </>
+                            </div>
                           ) : (
                             "—"
                           )}
                         </td>
-                        <td>
+                        <td className="celda-acciones">
                           <div className="flex justify-end">
                             {puedeGestionarInscripcion(usuario, ins.anexo) ? (
                               <AccionesInscripcion

@@ -1,11 +1,31 @@
 import { z } from "zod";
 import { ROLES_USUARIO } from "./dominio";
 import { esFechaISOValida } from "./fechas";
-import { limpiarTexto } from "./texto";
+import { limpiarTexto, slugificar } from "./texto";
 import { idSchema, textoOpcional } from "./validacion";
 import { ICONOS_DISPONIBLES } from "@/components/ui/icono-sistema";
 
 const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Igual que el CHECK «sistemas_slug_formato» de la base de datos. */
+export const REGEX_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+function esEnlaceWeb(v: string): boolean {
+  try {
+    const url = new URL(v);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname.includes(".");
+  } catch {
+    return false;
+  }
+}
+
+/** Enlace web opcional (Drive, SharePoint…): '' → null. */
+const enlaceOpcional = (etiqueta: string, max = 500) =>
+  z
+    .string()
+    .nullish()
+    .transform((v) => (v ?? "").trim() || null)
+    .refine((v) => v === null || v.length <= max, `${etiqueta}: máximo ${max} caracteres.`)
+    .refine((v) => v === null || esEnlaceWeb(v), `${etiqueta}: ingrese un enlace completo que empiece con https://`);
 
 /** '' o null del formulario → undefined */
 const vacioAUndefined = (v: unknown) => (v === "" || v === null ? undefined : v);
@@ -90,6 +110,7 @@ export const configInscripcionSchema = z.object({
     .nullish()
     .transform((v) => normalizarMultilinea(v ?? ""))
     .refine((v) => v.length <= 1000, "Mensaje: máximo 1000 caracteres."),
+  enlaceConsolidado: enlaceOpcional("Enlace al consolidado"),
 });
 export type ConfigInscripcionInput = z.output<typeof configInscripcionSchema>;
 
@@ -103,6 +124,12 @@ export const sistemaCatalogoSchema = z.object({
   unidadResponsable: textoRequerido(250, "Unidad responsable principal", 3),
   dependeDe: textoOpcional(100, "Depende de"),
   icono: z.string().refine((v) => ICONOS_DISPONIBLES.includes(v), "Seleccione un ícono válido."),
+  slug: z
+    .string({ error: "Enlace de inscripción: requerido." })
+    .transform(slugificar)
+    .refine((v) => v.length >= 2 && v.length <= 60, "Enlace de inscripción: de 2 a 60 caracteres (letras, números y guiones).")
+    .refine((v) => REGEX_SLUG.test(v), "Enlace de inscripción: use solo letras, números y guiones."),
+  enlaceFormato: enlaceOpcional("Enlace del formato de anexos"),
   activo: z.boolean(),
 });
 export type SistemaCatalogoInput = z.output<typeof sistemaCatalogoSchema>;

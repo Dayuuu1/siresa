@@ -61,7 +61,7 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
   return (
     <div>
       {hayGestion && disponibles.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/60 px-4 py-3 sm:px-5">
           <p className="text-sm text-slate-600">
             {marcadas.length ? `${marcadas.length} seleccionada(s)` : "Seleccione inscripciones para confirmarlas en bloque."}
           </p>
@@ -76,8 +76,8 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
           </button>
         </div>
       )}
-      <div className="overflow-x-auto">
-        <table className="tabla">
+      <div className="desplazable">
+        <table className="tabla tabla-apilable">
           <thead>
             <tr>
               {hayGestion && (
@@ -88,7 +88,7 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
                     checked={todas}
                     disabled={disponibles.length === 0}
                     onChange={() => setSeleccion(todas ? new Set() : new Set(disponibles))}
-                    className="size-4 accent-[#d32f2f]"
+                    className="size-4"
                   />
                 </th>
               )}
@@ -106,46 +106,60 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
             {filas.map((f) => (
               <tr key={f.id}>
                 {hayGestion && (
-                  <td>
+                  <td data-label={seleccionable(f) ? "Seleccionar" : undefined} className={seleccionable(f) ? undefined : "ocultar-movil"}>
                     {seleccionable(f) && (
                       <input
                         type="checkbox"
                         aria-label={`Seleccionar inscripción de ${f.integrante.apellidos}`}
                         checked={seleccion.has(f.id)}
                         onChange={() => alternar(f.id)}
-                        className="size-4 accent-[#d32f2f]"
+                        className="size-4"
                       />
                     )}
                   </td>
                 )}
-                <td className="whitespace-nowrap text-xs text-slate-600">
-                  {formatFechaHora(f.createdAt)}
-                  <div className="text-slate-400">{f.origen === "manual" ? "Registro manual" : "Formulario"}</div>
+                <td data-label="Fecha" className="whitespace-nowrap text-xs text-slate-600">
+                  <div>
+                    {formatFechaHora(f.createdAt)}
+                    <div className="text-slate-400">{f.origen === "manual" ? "Registro manual" : "Formulario"}</div>
+                  </div>
                 </td>
-                <td className="tabular-nums">{f.integrante.dni}</td>
-                <td className="min-w-48">
-                  <Link href={`/integrantes/${f.integrante.id}`} className="font-medium text-slate-900 hover:text-primario hover:underline">
-                    {f.integrante.apellidos}, {f.integrante.nombres}
-                  </Link>
-                  {f.diferencias.length > 0 && <DetalleDiferencias diferencias={f.diferencias} />}
+                <td data-label="DNI" className="ocultar-movil tabular-nums">
+                  {f.integrante.dni}
                 </td>
-                <td className="text-xs">
-                  <a href={`tel:${f.integrante.celular}`} className="tabular-nums text-slate-700 hover:underline">
-                    {f.integrante.celular}
-                  </a>
-                  {f.integrante.correo && <div className="text-slate-500">{f.integrante.correo}</div>}
+                <td className="celda-principal min-w-48">
+                  <div>
+                    <Link href={`/integrantes/${f.integrante.id}`} className="font-medium text-slate-900 hover:text-primario">
+                      {f.integrante.apellidos}, {f.integrante.nombres}
+                    </Link>
+                    <span className="block text-xs text-slate-500 tabular-nums md:hidden">DNI {f.integrante.dni}</span>
+                    {f.diferencias.length > 0 && <DetalleDiferencias diferencias={f.diferencias} />}
+                  </div>
                 </td>
-                <td className="min-w-40 text-xs text-slate-600">
-                  {f.integrante.cargo ?? "—"}
-                  {f.integrante.unidadOrganica && <div className="text-slate-500">{f.integrante.unidadOrganica}</div>}
+                <td data-label="Contacto" className="text-xs">
+                  <div>
+                    <a href={`tel:${f.integrante.celular}`} className="tabular-nums text-slate-700 hover:underline">
+                      {f.integrante.celular}
+                    </a>
+                    {f.integrante.correo && <div className="break-all text-slate-500">{f.integrante.correo}</div>}
+                  </div>
                 </td>
-                <td className="min-w-56 text-xs">
-                  <Link href={`/anexos/${f.anexo.id}`} className="font-medium text-slate-900 hover:text-primario hover:underline">
-                    {f.anexo.numero} · {f.anexo.titulo.length > 55 ? `${f.anexo.titulo.slice(0, 55)}…` : f.anexo.titulo}
-                  </Link>
-                  <div className="text-slate-500">{f.sistema}</div>
+                <td data-label="Cargo / unidad" className="min-w-40 text-xs text-slate-600">
+                  <div>
+                    {f.integrante.cargo ?? "—"}
+                    {f.integrante.unidadOrganica && <div className="text-slate-500">{f.integrante.unidadOrganica}</div>}
+                  </div>
                 </td>
-                <td className="text-xs">
+                <td data-label="Anexo" className="min-w-56 text-xs">
+                  <div>
+                    <Link href={`/anexos/${f.anexo.id}`} className="font-medium text-slate-900 hover:text-primario">
+                      {f.anexo.numero} · {f.anexo.titulo.length > 55 ? `${f.anexo.titulo.slice(0, 55)}…` : f.anexo.titulo}
+                    </Link>
+                    <div className="text-slate-500">{f.sistema}</div>
+                  </div>
+                </td>
+                <td data-label="Estado" className="text-xs">
+                  <div>
                   <BadgeEstadoInscripcion estado={f.estado} />
                   {f.revisadoPor && f.estado !== "pendiente" && (
                     <div className="mt-1 text-slate-500">
@@ -154,9 +168,10 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
                     </div>
                   )}
                   {f.motivo && <div className="mt-1 max-w-48 text-slate-600">Motivo: {f.motivo}</div>}
+                  </div>
                 </td>
                 {hayGestion && (
-                  <td>
+                  <td className="celda-acciones">
                     <div className="flex justify-end">
                       {f.puedeGestionar ? (
                         <AccionesInscripcion

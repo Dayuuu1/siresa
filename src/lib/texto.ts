@@ -14,3 +14,11 @@ export function limpiarTexto(valor: string | null | undefined): string | null {
 export function sinTildes(valor: string): string {
   return valor.normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
+
+/** Segmento de URL: «Recursos Humanos» → «recursos-humanos». */
+export function slugificar(valor: string): string {
+  return sinTildes(valor)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}

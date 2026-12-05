@@ -71,7 +71,7 @@ export function ResponsablesSistema({
           )
         }
       />
-      <div className="flex gap-1 border-b border-slate-200 px-5" role="tablist">
+      <div className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 sm:px-4" role="tablist">
         {(
           [
             ["vigentes", `Vigentes (${vigentes.length})`],
@@ -85,8 +85,8 @@ export function ResponsablesSistema({
             aria-selected={pestana === k}
             onClick={() => setPestana(k)}
             className={cn(
-              "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
-              pestana === k ? "border-primario text-primario" : "border-transparent text-slate-500 hover:text-slate-800",
+              "-mb-px border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
+              pestana === k ? "border-primario text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800",
             )}
           >
             {t}
@@ -98,8 +98,8 @@ export function ResponsablesSistema({
         vigentes.length === 0 ? (
           <Vacio titulo="Este sistema no tiene responsable vigente." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="tabla">
+          <div className="desplazable">
+            <table className="tabla tabla-apilable">
               <thead>
                 <tr>
                   <th>Responsable</th>
@@ -112,19 +112,23 @@ export function ResponsablesSistema({
               <tbody>
                 {vigentes.map((f) => (
                   <tr key={f.id}>
-                    <td>
+                    <td className="celda-principal">
                       <p className="font-medium text-slate-900">{f.nombreContraloria}</p>
                       {f.cargo && <p className="text-xs text-slate-500">{f.cargo}</p>}
                     </td>
-                    <td>
-                      <BadgeRol rol={f.rol} />
+                    <td data-label="Rol">
+                      <span>
+                        <BadgeRol rol={f.rol} />
+                      </span>
                     </td>
-                    <td className="text-xs">
+                    <td data-label="Designación" className="text-xs">
                       <Designacion fila={f} />
                     </td>
-                    <td className="whitespace-nowrap tabular-nums">{f.fechaInicio}</td>
+                    <td data-label="Inicio" className="whitespace-nowrap tabular-nums">
+                      {f.fechaInicio}
+                    </td>
                     {puedeGestionar && (
-                      <td>
+                      <td className="celda-acciones">
                         <div className="flex flex-wrap justify-end gap-1">
                           <button type="button" className={clsBoton("fantasma", "sm")} onClick={() => setDialogo({ tipo: "rol", fila: f })}>
                             Cambiar rol
@@ -161,8 +165,8 @@ export function ResponsablesSistema({
       ) : historial.length === 0 ? (
         <Vacio titulo="Sin asignaciones dadas de baja." />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="tabla">
+        <div className="desplazable">
+          <table className="tabla tabla-apilable">
             <thead>
               <tr>
                 <th>Responsable</th>
@@ -176,15 +180,23 @@ export function ResponsablesSistema({
             <tbody>
               {historial.map((f) => (
                 <tr key={f.id}>
-                  <td className="font-medium text-slate-700">{f.nombreContraloria}</td>
-                  <td>
-                    <BadgeRol rol={f.rol} />
+                  <td className="celda-principal font-medium text-slate-700">{f.nombreContraloria}</td>
+                  <td data-label="Rol">
+                    <span>
+                      <BadgeRol rol={f.rol} />
+                    </span>
                   </td>
-                  <td className="whitespace-nowrap tabular-nums">{f.fechaInicio}</td>
-                  <td className="whitespace-nowrap tabular-nums">{f.fechaFin}</td>
-                  <td className="max-w-xs text-slate-600">{f.motivoBaja}</td>
+                  <td data-label="Inicio" className="whitespace-nowrap tabular-nums">
+                    {f.fechaInicio}
+                  </td>
+                  <td data-label="Baja" className="whitespace-nowrap tabular-nums">
+                    {f.fechaFin}
+                  </td>
+                  <td data-label="Motivo" className="max-w-xs text-slate-600">
+                    {f.motivoBaja}
+                  </td>
                   {puedeEliminar && (
-                    <td className="text-right">
+                    <td className="celda-acciones text-right">
                       <button type="button" className={clsBoton("fantasma", "sm")} onClick={() => setDialogo({ tipo: "eliminar", fila: f })}>
                         Eliminar
                       </button>

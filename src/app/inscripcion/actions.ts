@@ -57,7 +57,8 @@ export async function enviarInscripcion(fd: FormData): Promise<RespuestaInscripc
 
   try {
     const r = await registrarInscripcionPublica(datos);
-    revalidatePath("/inscripcion");
+    // Formulario general y enlaces propios de cada sistema (/inscripcion/[slug])
+    revalidatePath("/inscripcion", "layout");
     return {
       ok: true,
       nombre: r.nombre,

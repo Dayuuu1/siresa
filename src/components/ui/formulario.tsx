@@ -45,18 +45,22 @@ export function Campo({
   children: React.ReactNode;
 }) {
   return (
-    <div className={className}>
-      <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-slate-700">
+    <div className={cn("min-w-0", className)}>
+      <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-medium text-slate-700">
         {etiqueta}
-        {requerido && <span className="ml-0.5 text-primario">*</span>}
+        {requerido && (
+          <span className="ml-0.5 text-primario" aria-hidden>
+            *
+          </span>
+        )}
       </label>
       {children}
       {error ? (
-        <p className="mt-1 text-xs text-red-600" role="alert">
+        <p className="mt-1.5 text-xs leading-5 text-red-600" role="alert">
           {error}
         </p>
       ) : (
-        ayuda && <p className="mt-1 text-xs text-slate-500">{ayuda}</p>
+        ayuda && <p className="mt-1.5 text-xs leading-5 text-slate-500">{ayuda}</p>
       )}
     </div>
   );

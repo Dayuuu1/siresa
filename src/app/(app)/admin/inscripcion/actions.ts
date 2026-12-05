@@ -11,6 +11,7 @@ export async function guardarConfiguracion(fd: FormData) {
         abierta: fd.get("abierta") === "on",
         fechaCierre: fd.get("fechaCierre"),
         mensaje: fd.get("mensaje"),
+        enlaceConsolidado: fd.get("enlaceConsolidado"),
       });
       await guardarConfigInscripcion(actor, datos);
     },

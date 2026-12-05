@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InboxIcon } from "@heroicons/react/24/outline";
 import type { EstadoInscripcion, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUsuario } from "@/lib/auth/usuario";
 import { leerPaginacion, param } from "@/lib/acciones";
 import { ESTADOS_INSCRIPCION, ETIQUETA_ESTADO_INSCRIPCION, etiquetaSistema } from "@/lib/dominio";
 import { esOperador, puedeGestionarInscripcion } from "@/lib/permisos";
-import { EncabezadoPagina, EnlaceBoton, Tarjeta, Vacio, clsBoton } from "@/components/ui/basicos";
+import { clsBoton, cn, EncabezadoPagina, EnlaceBoton, Tarjeta, Vacio } from "@/components/ui/basicos";
+import { FiltrosPlegables } from "@/components/ui/filtros";
 import { Paginacion } from "@/components/ui/paginacion";
 import { diferenciasDatos } from "@/components/inscripciones/diferencias";
 import { TablaInscripciones, type FilaInscripcion } from "./tabla-inscripciones";
@@ -112,12 +114,13 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
         }
       />
 
-      <Tarjeta className="mb-4 p-4">
-        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+      <Tarjeta className="mb-4 p-3 sm:p-4">
+        <FiltrosPlegables activos={Boolean(hayFiltros)}>
+        <form method="get" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
           <input type="hidden" name="porPagina" value={porPagina} />
           {esOperador(usuario) && <input type="hidden" name="ambito" value={soloMios ? "" : "todos"} />}
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Estado</span>
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Estado</span>
             <select name="estado" defaultValue={estado ?? "todos"} className="campo">
               {ESTADOS_INSCRIPCION.map((e) => (
                 <option key={e} value={e}>
@@ -128,7 +131,7 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
             </select>
           </label>
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Sistema</span>
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Sistema</span>
             <select name="sistema" defaultValue={sistemaId ?? ""} className="campo">
               <option value="">Todos</option>
               {sistemas.map((s) => (
@@ -139,7 +142,7 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
             </select>
           </label>
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Anexo</span>
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Anexo</span>
             <select name="anexo" defaultValue={anexoId ?? ""} className="campo">
               <option value="">Todos</option>
               {sistemas.map((s) => (
@@ -154,20 +157,21 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
             </select>
           </label>
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Buscar</span>
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Buscar</span>
             <input type="search" name="q" defaultValue={q} placeholder="DNI, nombres o apellidos" className="campo" />
           </label>
-          <div className="flex items-end gap-2">
-            <button type="submit" className={clsBoton("primario")}>
+          <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-1">
+            <button type="submit" className={cn(clsBoton("primario"), "h-10 flex-1 xl:flex-none")}>
               Filtrar
             </button>
             {hayFiltros && (
-              <Link href="/inscripciones" className={clsBoton("fantasma")}>
+              <Link href="/inscripciones" className={cn(clsBoton("secundario"), "h-10")}>
                 Limpiar
               </Link>
             )}
           </div>
         </form>
+        </FiltrosPlegables>
         {esOperador(usuario) && (
           <p className="mt-3 text-xs text-slate-500">
             {soloMios ? "Mostrando solo los sistemas que usted gestiona. " : "Mostrando todos los sistemas (solo puede gestionar los suyos). "}
@@ -181,9 +185,9 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
         )}
       </Tarjeta>
 
-      <Tarjeta>
+      <Tarjeta className="overflow-hidden">
         {datos.length === 0 ? (
-          <Vacio titulo={estado === "pendiente" && !hayFiltros ? "No hay inscripciones pendientes de revisión." : "No hay inscripciones con estos filtros."}>
+          <Vacio icono={<InboxIcon />} titulo={estado === "pendiente" && !hayFiltros ? "No hay inscripciones pendientes de revisión." : "No hay inscripciones con estos filtros."}>
             Comparta el enlace del formulario público para recibir inscripciones.
           </Vacio>
         ) : (

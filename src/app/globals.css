@@ -1,83 +1,305 @@
 @import "tailwindcss";
 
-/* Paleta institucional (coherente con la plataforma de la Contraloría) */
+/*
+ * SIRESA · sistema de diseño
+ *  - Rojo institucional (coherente con la plataforma de la Contraloría): solo marca y acción principal.
+ *  - Azul: datos (medidores de avance). Pista = paso más claro de la misma rampa.
+ *  - Estados de revisión: paleta validada para daltonismo (dataviz); siempre acompañada de su etiqueta.
+ *  - Neutros: escala slate. Superficies blancas con borde fino, sin sombras pesadas.
+ */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
 @theme {
-  --color-primario: #d32f2f;
-  --color-primario-oscuro: #b71c1c;
-  --color-primario-suave: #fdecea;
-  --color-fondo: #f1f5f9;
-  --color-cabecera: #e2e8f0;
-  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-primario: #c62828;
+  --color-primario-oscuro: #a51f1f;
+  --color-primario-suave: #fdf2f2;
+  --color-fondo: #f6f7f9;
+  --color-cabecera: #f8fafc;
+
+  /* Datos: medidor de avance */
+  --color-dato: #257de0;
+  --color-dato-pista: #cce3fd;
+
+  /* Estados de revisión del anexo (en este orden en la barra segmentada) */
+  --color-estado-pendiente: #cbd5e1;
+  --color-estado-revision: #257de0;
+  --color-estado-observado: #f47230;
+  --color-estado-conforme: #0aac23;
+  --color-estado-no-aplica: #6a4ce2;
+
+  /* Estados de inscripción y avisos (siempre con ícono o etiqueta) */
+  --color-estado-espera: #f2a600;
+  --color-estado-rechazado: #dc3c3d;
+  --color-estado-inactivo: #94a3b8;
 }
 
-html {
-  color-scheme: light;
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background: var(--color-fondo);
+    color: #0f172a;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: rgb(198 40 40 / 0.14);
+  }
+
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-primario);
+    outline-offset: 2px;
+    border-radius: 0.375rem;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-primario);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
 }
 
-body {
-  background: var(--color-fondo);
-  color: #0f172a;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+@layer components {
+  /* ─── Tablas ───────────────────────────────────────────────────────────── */
+  .tabla {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .tabla thead th {
+    background: var(--color-cabecera);
+    color: #64748b;
+    font-weight: 500;
+    font-size: 0.75rem;
+    text-align: left;
+    padding: 0.625rem 1rem;
+    white-space: nowrap;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .tabla tbody td {
+    padding: 0.75rem 1rem;
+    border-top: 1px solid #eef1f5;
+    vertical-align: top;
+  }
+  .tabla tbody tr:first-child td {
+    border-top: 0;
+  }
+  .tabla tbody tr {
+    transition: background-color 0.12s;
+  }
+  .tabla tbody tr:hover td {
+    background: #fafbfc;
+  }
+  .tabla tfoot td {
+    border-top: 1px solid #e2e8f0;
+    background: var(--color-cabecera);
+    padding: 0.75rem 1rem;
+  }
+
+  /* ─── Controles de formulario ──────────────────────────────────────────── */
+  .campo {
+    width: 100%;
+    min-height: 2.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid #d0d5dd;
+    background: #fff;
+    padding: 0.5rem 0.75rem;
+    /* 16 px en teléfonos: evita el zoom automático de iOS al enfocar */
+    font-size: 1rem;
+    line-height: 1.5rem;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  @media (min-width: 640px) {
+    .campo {
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+  }
+  .campo::placeholder {
+    color: #98a2b3;
+  }
+  .campo:hover:not(:disabled):not(:focus):not([readonly]) {
+    border-color: #b4bccb;
+  }
+  .campo:focus {
+    outline: none;
+    border-color: var(--color-primario);
+    box-shadow: 0 0 0 3px rgb(198 40 40 / 0.12);
+  }
+  .campo[aria-invalid="true"] {
+    border-color: #dc2626;
+  }
+  .campo[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px rgb(220 38 38 / 0.15);
+  }
+  .campo:disabled,
+  .campo[readonly] {
+    background: #f8fafc;
+    color: #475569;
+  }
+  select.campo {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2364748b'%3E%3Cpath fill-rule='evenodd' d='M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z' clip-rule='evenodd'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 1.125rem;
+  }
+  select.campo[multiple] {
+    background-image: none;
+    padding-right: 0.75rem;
+  }
+
+  /* Contenedor con desplazamiento horizontal discreto */
+  .desplazable {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
-/* Tablas: encabezado #E2E8F0, mayúsculas, semibold */
-.tabla {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: 0.875rem;
-}
-.tabla thead th {
-  background: var(--color-cabecera);
-  color: #334155;
-  text-transform: uppercase;
-  font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.03em;
-  text-align: left;
-  padding: 0.6rem 0.75rem;
-  white-space: nowrap;
-}
-.tabla tbody td {
-  padding: 0.6rem 0.75rem;
-  border-top: 1px solid #e2e8f0;
-  vertical-align: top;
-}
-.tabla tbody tr:hover td {
-  background: #f8fafc;
+/*
+ * Tabla apilable: en teléfonos cada fila se muestra como ficha (etiqueta: valor).
+ * Cada <td> lleva data-label; .celda-principal es el título de la ficha y .celda-acciones
+ * los botones. Va fuera de las capas para prevalecer sobre las utilidades de la tabla
+ * (anchos mínimos, alineación, celdas fijas) solo en pantallas pequeñas.
+ */
+@media (max-width: 767.98px) {
+  .tabla-apilable {
+    min-width: 0;
+  }
+  .tabla-apilable thead {
+    display: none;
+  }
+  .tabla-apilable tbody,
+  .tabla-apilable tfoot,
+  .tabla-apilable tr {
+    display: block;
+  }
+  .tabla-apilable tbody tr,
+  .tabla-apilable tfoot tr {
+    display: flex;
+    flex-direction: column;
+    padding: 0.875rem 1rem;
+    border-top: 1px solid #e2e8f0;
+  }
+  /* El título de la ficha va primero aunque en la tabla no sea la primera columna */
+  .tabla-apilable td.celda-principal {
+    order: -1;
+  }
+  .tabla-apilable tbody tr:first-child {
+    border-top: 0;
+  }
+  .tabla-apilable tbody tr:hover td {
+    background: transparent;
+  }
+  .tabla-apilable td {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 36%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.25rem 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    max-width: none;
+    min-width: 0;
+    white-space: normal;
+  }
+  .tabla-apilable tfoot td {
+    padding: 0.25rem 0;
+    border: 0;
+  }
+  .tabla-apilable td::before {
+    content: attr(data-label);
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.25rem;
+  }
+  .tabla-apilable td:not([data-label]),
+  .tabla-apilable td.celda-principal,
+  .tabla-apilable td.celda-acciones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tabla-apilable td:not([data-label])::before,
+  .tabla-apilable td.celda-principal::before,
+  .tabla-apilable td.celda-acciones::before {
+    display: none;
+  }
+  .tabla-apilable td.celda-principal {
+    padding-bottom: 0.375rem;
+    font-size: 0.9375rem;
+  }
+  .tabla-apilable td.celda-acciones {
+    justify-items: start;
+    padding-top: 0.625rem;
+  }
+  .tabla-apilable td.celda-acciones > * {
+    justify-content: flex-start;
+  }
+  .tabla-apilable td:empty,
+  .tabla-apilable .ocultar-movil {
+    display: none;
+  }
 }
 
-/* Controles de formulario */
-.campo {
-  width: 100%;
-  border-radius: 0.5rem;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  color: #0f172a;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.campo:focus {
-  outline: none;
-  border-color: var(--color-primario);
-  box-shadow: 0 0 0 3px rgb(211 47 47 / 0.15);
-}
-.campo[aria-invalid="true"] {
-  border-color: #dc2626;
-}
-.campo:disabled {
-  background: #f1f5f9;
-  color: #64748b;
-}
-
+/* ─── Diálogos ───────────────────────────────────────────────────────────── */
 dialog::backdrop {
-  background: rgb(15 23 42 / 0.55);
+  background: rgb(15 23 42 / 0.45);
+  backdrop-filter: blur(2px);
+}
+dialog[open].modal {
+  animation: aparecer 0.16s ease-out;
+}
+dialog[open].cajon {
+  animation: deslizar 0.2s ease-out;
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+@keyframes deslizar {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open].modal,
+  dialog[open].cajon {
+    animation: none;
+  }
 }
 
 @media print {
   .no-imprimir {
     display: none !important;
+  }
+  body {
+    background: #fff;
   }
 }

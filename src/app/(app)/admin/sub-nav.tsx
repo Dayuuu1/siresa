@@ -14,7 +14,7 @@ const PESTANAS = [
 export function SubNavAdmin() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Administración" className="flex flex-wrap gap-2 no-imprimir">
+    <nav aria-label="Administración" className="desplazable -mx-4 flex gap-1 border-b border-slate-200 px-4 sm:mx-0 sm:px-0 no-imprimir">
       {PESTANAS.map((p) => {
         const activa = pathname === p.href || pathname.startsWith(`${p.href}/`);
         return (
@@ -23,8 +23,8 @@ export function SubNavAdmin() {
             href={p.href}
             aria-current={activa ? "page" : undefined}
             className={cn(
-              "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-              activa ? "bg-primario text-white shadow-sm" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900",
+              "-mb-px border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
+              activa ? "border-primario text-slate-900" : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800",
             )}
           >
             {p.texto}

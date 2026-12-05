@@ -22,23 +22,25 @@ export function Paginacion({ total, pagina, porPagina }: { total: number; pagina
 
   const enlace = (n: number, contenido: React.ReactNode, etiqueta: string) => {
     const deshabilitado = n < 1 || n > paginas || n === pagina;
+    const base = "grid size-8 place-items-center rounded-lg ring-1 ring-inset ring-slate-200";
     return deshabilitado ? (
-      <span aria-label={etiqueta} className="rounded-md p-1.5 text-slate-300">
+      <span aria-label={etiqueta} aria-disabled="true" className={cn(base, "text-slate-300")}>
         {contenido}
       </span>
     ) : (
-      <Link href={url({ pagina: n })} aria-label={etiqueta} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100">
+      <Link href={url({ pagina: n })} aria-label={etiqueta} className={cn(base, "bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900")}>
         {contenido}
       </Link>
     );
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-[13px] text-slate-600 sm:px-5">
       <label className="flex items-center gap-2">
-        Registros por página
+        <span className="hidden sm:inline">Registros por página</span>
+        <span className="sm:hidden">Por página</span>
         <select
-          className="campo w-auto py-1"
+          className="campo min-h-8 w-auto py-1 pr-8 pl-2.5"
           value={porPagina}
           onChange={(e) => router.push(url({ porPagina: e.target.value, pagina: 1 }))}
         >
@@ -49,16 +51,16 @@ export function Paginacion({ total, pagina, porPagina }: { total: number; pagina
           ))}
         </select>
       </label>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3">
         <span className="tabular-nums">
           {desde}–{hasta} de {total}
         </span>
-        <div className={cn("flex items-center", paginas <= 1 && "opacity-60")}>
-          {enlace(pagina - 1, <ChevronLeftIcon className="size-5" />, "Página anterior")}
-          <span className="px-2 tabular-nums">
+        <div className={cn("flex items-center gap-1.5", paginas <= 1 && "opacity-60")}>
+          {enlace(pagina - 1, <ChevronLeftIcon className="size-4" />, "Página anterior")}
+          <span className="min-w-12 text-center tabular-nums">
             {pagina} / {paginas}
           </span>
-          {enlace(pagina + 1, <ChevronRightIcon className="size-5" />, "Página siguiente")}
+          {enlace(pagina + 1, <ChevronRightIcon className="size-4" />, "Página siguiente")}
         </div>
       </div>
     </div>

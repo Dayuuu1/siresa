@@ -69,10 +69,16 @@ describe("Inscripción pública de integrantes", () => {
   it("no acepta inscripciones si el formulario está cerrado o el plazo venció", async () => {
     const admin = await crearActor("administrador");
     await guardarConfigInscripcion(admin, { abierta: false, fechaCierre: null, mensaje: "" });
-    await expect(registrarInscripcionPublica(await datosInscripcion(["1.1"]))).rejects.toMatchObject({ code: "INSCRIPCION_CERRADA" });
+    await expect(registrarInscripcionPublica(await datosInscripcion(["2.1"]))).rejects.toMatchObject({ code: "INSCRIPCION_CERRADA" });
 
     await guardarConfigInscripcion(admin, { abierta: true, fechaCierre: "2020-01-01", mensaje: "" });
-    await expect(registrarInscripcionPublica(await datosInscripcion(["1.1"]))).rejects.toThrow(/plazo/);
+    await expect(registrarInscripcionPublica(await datosInscripcion(["2.1"]))).rejects.toThrow(/plazo/);
+  });
+
+  it("no acepta inscripciones en sistemas que salieron del consolidado V.2 (inactivos)", async () => {
+    // 1.1 Planeamiento: inactivo desde la V.2; su enlace propio muestra «no está recibiendo inscripciones»
+    await expect(registrarInscripcionPublica(await datosInscripcion(["1.1"]))).rejects.toMatchObject({ code: "SISTEMA_INVALIDO" });
+    expect(await prisma.inscripcion.count()).toBe(0);
   });
 
   it("flujo de aprobación: confirmar, rechazar (con motivo), retirar y reinscribirse", async () => {
@@ -119,7 +125,7 @@ describe("Inscripción pública de integrantes", () => {
 
   it("deja constancia en la auditoría (formulario público sin usuario y confirmación con usuario)", async () => {
     const admin = await crearActor("administrador");
-    const { integranteId } = await registrarInscripcionPublica(await datosInscripcion(["1.1"]));
+    const { integranteId } = await registrarInscripcionPublica(await datosInscripcion(["2.4"]));
     const ins = await prisma.inscripcion.findFirstOrThrow({ where: { integranteId } });
     await confirmarInscripcion(admin, ins.id);
 

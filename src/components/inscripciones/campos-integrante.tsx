@@ -93,7 +93,7 @@ export function CamposIntegrante({
           maxLength={150}
           defaultValue={conOficina ? (valores.cargo ?? "") : "ETTE"}
           readOnly={!conOficina}
-          className={conOficina ? "campo" : "campo bg-slate-200!"}
+          className={conOficina ? "campo" : "campo cursor-default text-slate-500"}
           aria-invalid={inv("cargo")}
         />
       </Campo>

@@ -48,6 +48,28 @@ describe("Seeders (datos del Excel «Consolidado anexos RCT»)", () => {
     expect((await prisma.configuracion.findUnique({ where: { clave: "inscripcion.abierta" } }))?.valor).toBe("true");
   });
 
+  it("consolidado V.2: solo los sistemas 02 a 08 quedan activos, con sus 25 anexos", async () => {
+    const activos = await prisma.sistemaAdministrativo.findMany({
+      where: { activo: true },
+      orderBy: { numero: "asc" },
+      select: { numero: true, _count: { select: { anexos: true } } },
+    });
+    expect(activos.map((s) => s.numero)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(activos.reduce((n, s) => n + s._count.anexos, 0)).toBe(25);
+    // Los que salieron del consolidado se conservan inactivos (no se borra nada)
+    const inactivos = await prisma.sistemaAdministrativo.findMany({ where: { activo: false }, select: { codigo: true } });
+    expect(inactivos.map((s) => s.codigo).sort()).toEqual(["SA-CTR", "SA-DJE", "SA-MOD", "SA-PLA"]);
+  });
+
+  it("cada sistema tiene su propio enlace de inscripción (slug único y válido)", async () => {
+    const sistemas = await prisma.sistemaAdministrativo.findMany({ orderBy: { numero: "asc" }, select: { slug: true } });
+    const slugs = sistemas.map((s) => s.slug);
+    expect(new Set(slugs).size).toBe(11);
+    expect(slugs.every((s) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s))).toBe(true);
+    expect(slugs).toContain("tesoreria");
+    expect(slugs).toContain("recursos-humanos");
+  });
+
   it("EA1283 es responsable de 2 sistemas (Planeamiento y Modernización)", async () => {
     const r = await prisma.responsable.findMany({
       where: { persona: { codigoContraloria: "EA1283" }, fechaFin: null },

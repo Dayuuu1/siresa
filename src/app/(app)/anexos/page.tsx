@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowDownTrayIcon, MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import type { EstadoRevision, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUsuario } from "@/lib/auth/usuario";
 import { param } from "@/lib/acciones";
 import { ESTADOS_REVISION, ETIQUETA_ESTADO_REVISION, etiquetaSistema, listaUnidades } from "@/lib/dominio";
 import { formatFecha } from "@/lib/fechas";
-import { BadgeEstadoRevision, clsBoton, EncabezadoPagina, EnlaceBoton, Tarjeta, Vacio } from "@/components/ui/basicos";
+import { FiltrosPlegables } from "@/components/ui/filtros";
+import { BadgeEstadoRevision, clsBoton, cn, EncabezadoPagina, EnlaceBoton, Tarjeta, Vacio } from "@/components/ui/basicos";
 
 export const metadata: Metadata = { title: "Consolidado de anexos" };
 
@@ -18,7 +20,8 @@ export default async function AnexosPage({ searchParams }: PageProps<"/anexos">)
   const q = param(sp, "q");
 
   const where: Prisma.AnexoWhereInput = {
-    ...(sistemaId ? { sistemaId } : {}),
+    // Sin filtro: solo sistemas activos (consolidado vigente). Los inactivos se consultan eligiéndolos.
+    ...(sistemaId ? { sistemaId } : { sistema: { activo: true } }),
     ...(estado ? { estadoRevision: estado } : {}),
     ...(q
       ? {
@@ -34,7 +37,10 @@ export default async function AnexosPage({ searchParams }: PageProps<"/anexos">)
   };
 
   const [sistemas, anexos, totalAnexos] = await Promise.all([
-    prisma.sistemaAdministrativo.findMany({ orderBy: { numero: "asc" }, select: { id: true, numero: true, nombre: true } }),
+    prisma.sistemaAdministrativo.findMany({
+      orderBy: [{ activo: "desc" }, { numero: "asc" }],
+      select: { id: true, numero: true, nombre: true, activo: true },
+    }),
     prisma.anexo.findMany({
       where,
       orderBy: { orden: "asc" },
@@ -43,7 +49,7 @@ export default async function AnexosPage({ searchParams }: PageProps<"/anexos">)
         inscripciones: { where: { estado: { in: ["confirmado", "pendiente"] } }, select: { estado: true } },
       },
     }),
-    prisma.anexo.count(),
+    prisma.anexo.count({ where: { sistema: { activo: true } } }),
   ]);
   const hayFiltros = Boolean(sistemaId || estado || q);
 
@@ -51,21 +57,36 @@ export default async function AnexosPage({ searchParams }: PageProps<"/anexos">)
     <>
       <EncabezadoPagina
         titulo="Consolidado de anexos"
-        subtitulo="Formatos de Rendición de Cuentas y Transferencia – Sección I: Sistemas Administrativos. Unidad responsable (R) elabora el anexo; las unidades que aportan entregan información."
+        subtitulo="Formatos RCT – Sección I. La unidad responsable (R) elabora el anexo; las unidades que aportan entregan información."
         acciones={
           <EnlaceBoton href="/reportes" variante="secundario">
-            Exportar
+            <ArrowDownTrayIcon className="size-4" /> Exportar
           </EnlaceBoton>
         }
       />
 
-      <Tarjeta className="mb-4 p-4">
-        <form className="grid gap-3 sm:grid-cols-[1fr_200px_1fr_auto]" role="search">
+      <Tarjeta className="mb-4 p-3 sm:p-4">
+        <FiltrosPlegables activos={hayFiltros}>
+        <form
+          className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto]"
+          role="search"
+        >
+          <div className="relative sm:col-span-2 xl:col-span-1">
+            <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <input
+              name="q"
+              defaultValue={q}
+              className="campo pl-9"
+              placeholder="Buscar por N°, título, unidad o profesional"
+              aria-label="Buscar anexos"
+            />
+          </div>
           <select name="sistema" defaultValue={sistemaId ?? ""} className="campo" aria-label="Sistema administrativo">
-            <option value="">Todos los sistemas</option>
+            <option value="">Todos los sistemas activos</option>
             {sistemas.map((s) => (
               <option key={s.id} value={s.id}>
                 {etiquetaSistema(s)}
+                {!s.activo && " (inactivo)"}
               </option>
             ))}
           </select>
@@ -77,38 +98,37 @@ export default async function AnexosPage({ searchParams }: PageProps<"/anexos">)
               </option>
             ))}
           </select>
-          <input name="q" defaultValue={q} className="campo" placeholder="Buscar por N°, título, unidad o profesional" />
-          <div className="flex gap-2">
-            <button type="submit" className={clsBoton("primario")}>
+          <div className="flex gap-2 sm:col-span-2 xl:col-span-1">
+            <button type="submit" className={cn(clsBoton("primario"), "h-10 flex-1 xl:flex-none")}>
               Filtrar
             </button>
             {hayFiltros && (
-              <Link href="/anexos" className={clsBoton("fantasma")}>
+              <Link href="/anexos" className={cn(clsBoton("secundario"), "h-10")}>
                 Limpiar
               </Link>
             )}
           </div>
         </form>
+        </FiltrosPlegables>
       </Tarjeta>
 
       <Tarjeta className="overflow-hidden">
         {anexos.length === 0 ? (
-          <Vacio titulo="No hay anexos con esos filtros." />
+          <Vacio titulo="No hay anexos con esos filtros." icono={<MagnifyingGlassIcon />}>
+            Pruebe con otro sistema, estado o término de búsqueda.
+          </Vacio>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="tabla min-w-[1200px]">
+          <div className="desplazable">
+            <table className="tabla tabla-apilable md:min-w-[1040px]">
               <thead>
                 <tr>
-                  <th className="w-10">N°</th>
-                  <th>Sistema administrativo</th>
-                  <th>N° anexo</th>
-                  <th>Título del anexo</th>
+                  <th>Anexo</th>
                   <th>Unidad responsable (R)</th>
                   <th>Unidades que aportan</th>
-                  <th>Estado de revisión</th>
+                  <th>Estado</th>
                   <th>Profesional asignado</th>
-                  <th>Fecha de revisión</th>
-                  <th className="text-center">Integrantes / cupos</th>
+                  <th>Revisión</th>
+                  <th className="text-right">Integrantes</th>
                 </tr>
               </thead>
               <tbody>
@@ -118,38 +138,44 @@ export default async function AnexosPage({ searchParams }: PageProps<"/anexos">)
                   const aportan = listaUnidades(a.unidadesAportan);
                   return (
                     <tr key={a.id}>
-                      <td className="tabular-nums text-slate-500">{a.orden}</td>
-                      <td className="whitespace-nowrap">
-                        <Link href={`/sistemas/${a.sistema.id}`} className="text-slate-700 hover:text-primario hover:underline">
-                          {etiquetaSistema(a.sistema)}
-                        </Link>
-                      </td>
-                      <td className="font-semibold">
-                        <Link href={`/anexos/${a.id}`} className="text-primario hover:underline">
-                          {a.numero}
-                        </Link>
-                      </td>
-                      <td className="max-w-xs">
-                        <Link href={`/anexos/${a.id}`} className="font-medium text-slate-900 hover:text-primario hover:underline">
-                          {a.titulo}
-                        </Link>
-                      </td>
-                      <td className="max-w-[14rem] text-slate-700">{a.unidadResponsable}</td>
-                      <td className="max-w-[16rem] text-xs text-slate-600">
-                        {aportan.length ? aportan.map((u) => <p key={u}>{u}</p>) : "—"}
-                      </td>
-                      <td>
-                        <BadgeEstadoRevision estado={a.estadoRevision} />
-                      </td>
-                      <td className="text-slate-700">{a.profesionalAsignado ?? "—"}</td>
-                      <td className="whitespace-nowrap tabular-nums text-slate-600">{formatFecha(a.fechaRevision)}</td>
-                      <td className="text-center tabular-nums">
-                        {confirmados} <span className="text-slate-400">/ {a.cuposReferencia}</span>
-                        {pendientes > 0 && (
-                          <span className="ml-1 text-xs font-semibold text-primario" title="Inscripciones por aprobar">
-                            +{pendientes}
+                      <td className="celda-principal max-w-sm">
+                        <Link href={`/anexos/${a.id}`} className="group block">
+                          <span className="font-medium text-slate-900 group-hover:text-primario">
+                            <span className="font-semibold tabular-nums">{a.numero}</span> · {a.titulo}
                           </span>
-                        )}
+                          <span className="mt-0.5 block text-xs font-normal text-slate-500">{etiquetaSistema(a.sistema)}</span>
+                        </Link>
+                      </td>
+                      <td data-label="Unidad responsable" className="max-w-56 text-slate-700">
+                        {a.unidadResponsable}
+                      </td>
+                      <td data-label="Aportan" className="ocultar-movil max-w-64 text-xs leading-5 text-slate-600">
+                        {aportan.length ? aportan.map((u) => <p key={u}>{u}</p>) : <span className="text-slate-300">—</span>}
+                      </td>
+                      <td data-label="Estado">
+                        <span>
+                          <BadgeEstadoRevision estado={a.estadoRevision} />
+                        </span>
+                      </td>
+                      <td data-label="Profesional" className={cn("text-slate-700", !a.profesionalAsignado && "ocultar-movil")}>
+                        {a.profesionalAsignado ?? <span className="text-slate-300">—</span>}
+                      </td>
+                      <td
+                        data-label="Fecha de revisión"
+                        className={cn("whitespace-nowrap tabular-nums text-slate-600", !a.fechaRevision && "ocultar-movil")}
+                      >
+                        {formatFecha(a.fechaRevision)}
+                      </td>
+                      <td data-label="Integrantes / cupos" className="text-right whitespace-nowrap tabular-nums">
+                        <span>
+                          <span className="font-medium text-slate-900">{confirmados}</span>
+                          <span className="text-slate-400"> / {a.cuposReferencia}</span>
+                          {pendientes > 0 && (
+                            <span className="ml-1.5 text-xs font-semibold text-primario" title="Inscripciones por aprobar">
+                              +{pendientes}
+                            </span>
+                          )}
+                        </span>
                       </td>
                     </tr>
                   );
@@ -158,8 +184,9 @@ export default async function AnexosPage({ searchParams }: PageProps<"/anexos">)
             </table>
           </div>
         )}
-        <p className="border-t border-slate-200 px-4 py-2.5 text-xs text-slate-500">
-          {anexos.length} de {totalAnexos} anexos{hayFiltros ? " (filtrado)" : ""}. «+N» = inscripciones por aprobar.
+        <p className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500 sm:px-5">
+          {anexos.length} {anexos.length === 1 ? "anexo mostrado" : "anexos mostrados"}
+          {hayFiltros ? " (filtrado)" : ""} · {totalAnexos} en sistemas activos. «+N» = inscripciones por aprobar.
         </p>
       </Tarjeta>
     </>

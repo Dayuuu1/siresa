@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { UserPlusIcon } from "@heroicons/react/20/solid";
-import { BadgeEstadoInscripcion, clsBoton, cn, Tarjeta, TituloTarjeta, Vacio } from "@/components/ui/basicos";
+import { BadgeEstadoInscripcion, Chip, clsBoton, cn, Tarjeta, TituloTarjeta, Vacio } from "@/components/ui/basicos";
 import { formatFechaHora } from "@/lib/fechas";
 import { AccionesInscripcion } from "./acciones-inscripcion";
 import { ModalAgregarIntegrante } from "./modal-agregar-integrante";
@@ -45,14 +45,12 @@ export function IntegrantesAnexo({
               {" "}(referencial)
             </span>
             {exceso > 0 && (
-              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-800 ring-1 ring-sky-200">
-                +{exceso} sobre la referencia
-              </span>
+              <Chip tono="info">+{exceso} sobre la referencia</Chip>
             )}
             {pendientes.length > 0 && (
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 ring-1 ring-amber-200">
+              <Chip tono="alerta">
                 {pendientes.length} pendiente{pendientes.length === 1 ? "" : "s"}
-              </span>
+              </Chip>
             )}
           </span>
         }
@@ -72,7 +70,7 @@ export function IntegrantesAnexo({
       )}
       {cerradas.length > 0 && (
         <details className="border-t border-slate-200">
-          <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-slate-600 hover:text-slate-900">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-slate-600 hover:text-slate-900 sm:px-5">
             Rechazados y retirados ({cerradas.length})
           </summary>
           <Seccion filas={cerradas} puedeGestionar={puedeGestionar} anexoNumero={anexo.numero} conMotivo />
@@ -104,17 +102,18 @@ function Seccion({
   conMotivo?: boolean;
 }) {
   return (
-    <div className={cn("border-t border-slate-200 first:border-t-0", destacado && "bg-amber-50/40")}>
+    <div className={cn("border-t border-slate-200 first:border-t-0", destacado && "bg-amber-50/30")}>
       {titulo && (
-        <h3 className="px-5 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          {titulo} ({filas.length})
+        <h3 className="flex items-center gap-2 px-4 pt-4 pb-1 text-[13px] font-medium text-slate-700 sm:px-5">
+          {destacado && <span className="size-1.5 rounded-full bg-estado-espera" aria-hidden />}
+          {titulo} <span className="text-slate-400 tabular-nums">{filas.length}</span>
         </h3>
       )}
       {filas.length === 0 ? (
         vacio && <Vacio titulo={vacio} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="tabla mt-2">
+        <div className="desplazable">
+          <table className="tabla tabla-apilable mt-2">
             <thead>
               <tr>
                 <th>DNI</th>
@@ -129,34 +128,47 @@ function Seccion({
             <tbody>
               {filas.map((f) => (
                 <tr key={f.id}>
-                  <td className="tabular-nums">{f.integrante.dni}</td>
-                  <td>
+                  <td data-label="DNI" className="ocultar-movil tabular-nums">
+                    {f.integrante.dni}
+                  </td>
+                  <td className="celda-principal">
                     <Link href={`/integrantes/${f.integrante.id}`} className="font-medium text-slate-900 hover:text-primario hover:underline">
                       {f.integrante.apellidos}, {f.integrante.nombres}
                     </Link>
+                    <span className="block text-xs text-slate-500 tabular-nums md:hidden">DNI {f.integrante.dni}</span>
                     {conMotivo && (
                       <div className="mt-1">
                         <BadgeEstadoInscripcion estado={f.estado} />
                       </div>
                     )}
                   </td>
-                  <td className="text-xs">
+                  <td data-label="Contacto" className="text-xs">
+                    <span>
                     <a href={`tel:${f.integrante.celular}`} className="tabular-nums text-slate-700 hover:underline">
                       {f.integrante.celular}
                     </a>
-                    {f.integrante.correo && <div className="text-slate-500">{f.integrante.correo}</div>}
+                    {f.integrante.correo && <span className="block break-all text-slate-500">{f.integrante.correo}</span>}
+                    </span>
                   </td>
-                  <td className="text-xs text-slate-600">
-                    {f.integrante.cargo ?? "—"}
-                    {f.integrante.unidadOrganica && <div className="text-slate-500">{f.integrante.unidadOrganica}</div>}
+                  <td data-label="Cargo / unidad" className="text-xs text-slate-600">
+                    <span>
+                      {f.integrante.cargo ?? "—"}
+                      {f.integrante.unidadOrganica && <span className="block text-slate-500">{f.integrante.unidadOrganica}</span>}
+                    </span>
                   </td>
-                  <td className="whitespace-nowrap text-xs text-slate-500">
-                    {formatFechaHora(f.createdAt)}
-                    <div>{f.origen === "manual" ? "Registro manual" : "Formulario"}</div>
+                  <td data-label="Registro" className="whitespace-nowrap text-xs text-slate-500">
+                    <span>
+                      {formatFechaHora(f.createdAt)}
+                      <span className="block">{f.origen === "manual" ? "Registro manual" : "Formulario"}</span>
+                    </span>
                   </td>
-                  {conMotivo && <td className="max-w-xs text-xs text-slate-600">{f.motivo ?? "—"}</td>}
+                  {conMotivo && (
+                    <td data-label="Motivo" className="max-w-xs text-xs text-slate-600">
+                      {f.motivo ?? "—"}
+                    </td>
+                  )}
                   {puedeGestionar && (
-                    <td>
+                    <td className="celda-acciones">
                       <div className="flex justify-end">
                         <AccionesInscripcion
                           id={f.id}

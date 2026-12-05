@@ -20,6 +20,8 @@ export default async function CatalogoPage() {
       unidadResponsable: true,
       dependeDe: true,
       icono: true,
+      slug: true,
+      enlaceFormato: true,
       activo: true,
       anexos: {
         orderBy: { orden: "asc" },

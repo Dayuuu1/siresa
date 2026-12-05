@@ -1,42 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowTopRightOnSquareIcon, ClipboardDocumentIcon } from "@heroicons/react/24/outline";
-import { toast } from "sonner";
 import { clsBoton } from "@/components/ui/basicos";
 import { Campo, notificar } from "@/components/ui/formulario";
 import type { ConfigInscripcion } from "@/server/services/configuracion-service";
 import { guardarConfiguracion } from "./actions";
-
-export function CopiarEnlace({ enlace }: { enlace: string }) {
-  async function copiar() {
-    try {
-      await navigator.clipboard.writeText(enlace);
-      toast.success("Enlace copiado. Compártalo con los interesados.");
-    } catch {
-      toast.error("No se pudo copiar automáticamente. Seleccione el enlace y cópielo manualmente.");
-    }
-  }
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row">
-      <input
-        readOnly
-        value={enlace}
-        aria-label="Enlace público del formulario"
-        className="campo font-mono text-xs sm:flex-1"
-        onFocus={(e) => e.currentTarget.select()}
-      />
-      <div className="flex gap-2">
-        <button type="button" onClick={copiar} className={clsBoton("primario")}>
-          <ClipboardDocumentIcon className="size-4" /> Copiar enlace
-        </button>
-        <a href={enlace} target="_blank" rel="noopener noreferrer" className={clsBoton("secundario")}>
-          <ArrowTopRightOnSquareIcon className="size-4" /> Abrir
-        </a>
-      </div>
-    </div>
-  );
-}
 
 export function FormularioConfig({ cfg, porDefecto }: { cfg: ConfigInscripcion; porDefecto: string }) {
   const [abierta, setAbierta] = useState(cfg.abierta);
@@ -104,6 +72,25 @@ export function FormularioConfig({ cfg, porDefecto }: { cfg: ConfigInscripcion; 
           placeholder={porDefecto}
           className="campo"
           aria-invalid={!!errores.mensaje}
+        />
+      </Campo>
+
+      <Campo
+        etiqueta="Enlace al consolidado de anexos"
+        htmlFor="cfg-consolidado"
+        error={errores.enlaceConsolidado}
+        ayuda="Opcional. Se muestra como «Ver consolidado de anexos» en todos los formularios (por ejemplo, el Excel V.2 en Google Drive). Si lo deja vacío no se muestra."
+      >
+        <input
+          id="cfg-consolidado"
+          name="enlaceConsolidado"
+          type="url"
+          inputMode="url"
+          defaultValue={cfg.enlaceConsolidado ?? ""}
+          placeholder="https://docs.google.com/…"
+          maxLength={500}
+          className="campo font-mono text-xs"
+          aria-invalid={!!errores.enlaceConsolidado}
         />
       </Campo>
 

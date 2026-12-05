@@ -32,7 +32,12 @@ export async function obtenerResumen() {
       },
     }),
     prisma.inscripcion.groupBy({ by: ["anexoId"], where: { estado: "pendiente" }, _count: true }),
-    prisma.inscripcion.findMany({ where: { estado: "confirmado" }, distinct: ["integranteId"], select: { integranteId: true } }),
+    // Solo sistemas activos: los que salieron del consolidado no cuentan en el resumen
+    prisma.inscripcion.findMany({
+      where: { estado: "confirmado", anexo: { sistema: { activo: true } } },
+      distinct: ["integranteId"],
+      select: { integranteId: true },
+    }),
   ]);
 
   const pendientes = new Map(pendientesPorAnexo.map((p) => [p.anexoId, p._count]));

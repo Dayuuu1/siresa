@@ -127,7 +127,8 @@ function hojaConsolidado(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], usua
 
   const fuente = ws.getCell(`A${ultima + 2}`);
   fuente.value =
-    "Fuente: 11 archivos de formatos RCT Sección I (sistemas administrativos) y organigrama del GOREMAD. Datos actualizados desde el sistema de Rendición de Cuentas y Transferencia.";
+    "Fuente: formatos RCT Sección I (sistemas administrativos), consolidado V.2 y organigrama del GOREMAD. " +
+    "Datos actualizados desde el sistema de Rendición de Cuentas y Transferencia (solo sistemas activos).";
   fuente.font = { size: 9, italic: true, color: { argb: ARGB.gris } };
 
   ws.views = [{ state: "frozen", xSplit: 0, ySplit: FILA_INICIO_CONSOLIDADO - 1 }];
@@ -184,7 +185,10 @@ function hojaResumen(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], ultimaCo
     fila.getCell("B").value = etiquetaSistema(s);
     fila.getCell("C").value = s.denominacion;
     fila.getCell("D").value = s.enteRector;
-    fila.getCell("E").value = s.archivoFuente ?? "";
+    // Con enlace al formato del sistema, la celda abre el archivo (Drive, etc.)
+    fila.getCell("E").value = s.enlaceFormato
+      ? { text: s.archivoFuente || "Formato de anexos", hyperlink: s.enlaceFormato }
+      : (s.archivoFuente ?? "");
     fila.getCell("F").value = s.anexos.map((a) => a.numero).join(", ");
     fila.getCell("G").value = { formula: `COUNTIF(${rangoB},$B${r})`, result: s.totalAnexos };
     fila.getCell("H").value = s.unidadResponsable;

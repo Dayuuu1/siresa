@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import type { EstadoRevision } from "@prisma/client";
 import type { Db } from "../../src/lib/prisma";
 import { fechaDesdeISO, hoyISO } from "../../src/lib/fechas";
-import { ADMIN_EMAIL, CODIGO_E_ICONO, PERSONAS, RCT, RESPONSABLES } from "./datos";
+import { ADMIN_EMAIL, CODIGO_E_ICONO, PERSONAS, RCT, RESPONSABLES, SISTEMAS_CONSOLIDADO_V2 } from "./datos";
 
 export type OpcionesSeed = {
   adminPassword?: string;
@@ -24,7 +24,7 @@ export async function ejecutarSeeders(db: Db, opciones: OpcionesSeed = {}) {
 
   // Sistemas administrativos (hoja «Resumen»)
   for (const s of RCT.sistemas) {
-    const { codigo, icono } = CODIGO_E_ICONO[s.numero];
+    const { codigo, icono, slug } = CODIGO_E_ICONO[s.numero];
     await db.sistemaAdministrativo.upsert({
       where: { numero: s.numero },
       update: {},
@@ -32,18 +32,19 @@ export async function ejecutarSeeders(db: Db, opciones: OpcionesSeed = {}) {
         numero: s.numero,
         codigo,
         icono,
+        slug,
         nombre: s.nombre,
         denominacion: s.denominacion,
         enteRector: s.enteRector,
         archivoFuente: s.archivoFuente || null,
         unidadResponsable: s.unidadResponsable,
         dependeDe: s.dependeDe || null,
-        activo: true,
+        activo: SISTEMAS_CONSOLIDADO_V2.includes(s.numero),
       },
     });
   }
   const sistemas = await db.sistemaAdministrativo.findMany();
-  log(`Sistemas administrativos: ${sistemas.length}`);
+  log(`Sistemas administrativos: ${sistemas.length} (${sistemas.filter((s) => s.activo).length} activos en el consolidado V.2)`);
 
   // Anexos (hoja «Consolidado») + cupos (hoja «Registro de integrantes»)
   for (const a of RCT.anexos) {

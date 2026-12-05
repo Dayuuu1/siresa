@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import type { RolUsuario } from "@prisma/client";
 import { ETIQUETA_ROL_USUARIO, ROLES_USUARIO } from "@/lib/dominio";
 import { formatFechaHora } from "@/lib/fechas";
-import { Chip, clsBoton, cn, TituloTarjeta, Vacio } from "@/components/ui/basicos";
+import { Chip, clsBoton, cn, TituloTarjeta, Vacio, type TonoChip } from "@/components/ui/basicos";
 import { Campo } from "@/components/ui/formulario";
 import { Modal } from "@/components/ui/modal";
 import { guardarUsuario } from "./actions";
@@ -23,10 +23,10 @@ export type UsuarioFila = {
 
 export type SistemaOpcion = { id: number; numero: number; nombre: string };
 
-const COLOR_ROL: Record<RolUsuario, string> = {
-  administrador: "bg-primario-suave text-primario-oscuro ring-red-200",
-  operador: "bg-sky-50 text-sky-800 ring-sky-200",
-  consulta: "bg-slate-100 text-slate-700 ring-slate-300",
+const TONO_ROL: Record<RolUsuario, TonoChip> = {
+  administrador: "marca",
+  operador: "info",
+  consulta: "inactivo",
 };
 
 const DESCRIPCION_ROL: Record<RolUsuario, string> = {
@@ -64,8 +64,8 @@ export function GestionUsuarios({
       {usuarios.length === 0 ? (
         <Vacio titulo="No hay usuarios registrados." />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="tabla">
+        <div className="desplazable">
+          <table className="tabla tabla-apilable">
             <thead>
               <tr>
                 <th>Nombre</th>
@@ -80,15 +80,22 @@ export function GestionUsuarios({
             <tbody>
               {usuarios.map((u) => (
                 <tr key={u.id} className={cn(!u.activo && "opacity-60")}>
-                  <td className="font-medium text-slate-900">
-                    {u.name}
-                    {u.id === actorId && <span className="ml-2 text-xs font-normal text-slate-500">(usted)</span>}
+                  <td className="celda-principal font-medium text-slate-900">
+                    <div>
+                      {u.name}
+                      {u.id === actorId && <span className="ml-2 text-xs font-normal text-slate-500">(usted)</span>}
+                      <span className="block text-xs font-normal break-all text-slate-500 md:hidden">{u.email}</span>
+                    </div>
                   </td>
-                  <td className="text-slate-600">{u.email}</td>
-                  <td>
-                    <Chip className={COLOR_ROL[u.rol]}>{ETIQUETA_ROL_USUARIO[u.rol]}</Chip>
+                  <td data-label="Correo" className="ocultar-movil text-slate-600">
+                    {u.email}
                   </td>
-                  <td className="max-w-xs">
+                  <td data-label="Rol">
+                    <span>
+                      <Chip tono={TONO_ROL[u.rol]}>{ETIQUETA_ROL_USUARIO[u.rol]}</Chip>
+                    </span>
+                  </td>
+                  <td data-label="Sistemas" className="max-w-xs">
                     {u.rol === "operador" ? (
                       u.sistemaIds.length ? (
                         <div className="flex flex-wrap gap-1">
@@ -103,15 +110,15 @@ export function GestionUsuarios({
                       <span className="text-xs text-slate-500">{u.rol === "administrador" ? "Todos" : "Solo lectura"}</span>
                     )}
                   </td>
-                  <td>
-                    {u.activo ? (
-                      <Chip className="bg-emerald-50 text-emerald-800 ring-emerald-300">Activo</Chip>
-                    ) : (
-                      <Chip className="bg-slate-100 text-slate-600 ring-slate-300">Inactivo</Chip>
-                    )}
+                  <td data-label="Estado">
+                    <span>
+                      {u.activo ? <Chip tono="exito">Activo</Chip> : <Chip tono="inactivo">Inactivo</Chip>}
+                    </span>
                   </td>
-                  <td className="whitespace-nowrap text-slate-600">{formatFechaHora(u.ultimoAcceso)}</td>
-                  <td className="text-right">
+                  <td data-label="Último acceso" className="whitespace-nowrap text-slate-600">
+                    {formatFechaHora(u.ultimoAcceso)}
+                  </td>
+                  <td className="celda-acciones text-right">
                     <button
                       type="button"
                       className={clsBoton("secundario", "sm")}

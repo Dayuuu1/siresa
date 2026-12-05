@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { PencilSquareIcon } from "@heroicons/react/24/outline";
-import { etiquetaSistema, listaUnidades } from "@/lib/dominio";
+import { etiquetaSistema, listaUnidades, rutaInscripcion } from "@/lib/dominio";
 import { Chip, clsBoton, cn, Tarjeta } from "@/components/ui/basicos";
 import { Campo, notificar } from "@/components/ui/formulario";
 import { ICONOS_DISPONIBLES, IconoSistema } from "@/components/ui/icono-sistema";
@@ -34,6 +34,8 @@ export type SistemaCatalogo = {
   unidadResponsable: string;
   dependeDe: string | null;
   icono: string;
+  slug: string;
+  enlaceFormato: string | null;
   activo: boolean;
   anexos: AnexoCatalogo[];
 };
@@ -48,28 +50,40 @@ export function GestionCatalogo({ sistemas }: { sistemas: SistemaCatalogo[] }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">
-        {sistemas.length} sistemas administrativos · {totalAnexos} anexos · {totalCupos} cupos referenciales. Los cambios
-        quedan registrados en la auditoría.
+        {sistemas.length} sistemas administrativos ({sistemas.filter((s) => s.activo).length} activos) · {totalAnexos} anexos ·{" "}
+        {totalCupos} cupos referenciales. Los sistemas inactivos conservan su historial. Los cambios quedan registrados en la
+        auditoría.
       </p>
 
       {sistemas.map((s) => (
-        <Tarjeta key={s.id} className={cn(!s.activo && "opacity-70")}>
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <Tarjeta key={s.id} className={cn("overflow-hidden", !s.activo && "bg-slate-50/60")}>
+          <div className={cn("flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5", s.activo && "border-b border-slate-200")}>
             <div className="flex min-w-0 items-start gap-3">
-              <span className="rounded-lg bg-primario-suave p-2 text-primario">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-slate-500 ring-1 ring-slate-200 ring-inset">
                 <IconoSistema icono={s.icono} className="size-5" />
               </span>
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-slate-900">
-                  {etiquetaSistema(s)}{" "}
-                  <span className="ml-1 align-middle text-xs font-normal text-slate-500">{s.codigo}</span>
-                  {!s.activo && <Chip className="ml-2 bg-slate-100 text-slate-600 ring-slate-300">Inactivo</Chip>}
+                <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold text-slate-900">
+                  {etiquetaSistema(s)}
+                  <span className="text-xs font-normal text-slate-400">{s.codigo}</span>
+                  {!s.activo && <Chip tono="inactivo">Inactivo</Chip>}
                 </h2>
-                <p className="text-sm text-slate-600">{s.denominacion}</p>
+                <p className="text-[13px] text-slate-600">{s.denominacion}</p>
                 <p className="mt-1 text-xs text-slate-500">
                   <span className="font-medium text-slate-600">Unidad responsable:</span> {s.unidadResponsable}
                   {s.dependeDe && <> · depende de {s.dependeDe}</>} · <span className="font-medium text-slate-600">Ente rector:</span>{" "}
                   {s.enteRector}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  <span className="font-medium text-slate-600">Enlace de inscripción:</span>{" "}
+                  <span className="font-mono">{rutaInscripcion(s.slug)}</span> ·{" "}
+                  {s.enlaceFormato ? (
+                    <a href={s.enlaceFormato} target="_blank" rel="noopener noreferrer" className="font-medium text-primario hover:underline">
+                      formato de anexos
+                    </a>
+                  ) : (
+                    <span className="text-slate-400">sin enlace al formato de anexos</span>
+                  )}
                 </p>
               </div>
             </div>
@@ -81,39 +95,16 @@ export function GestionCatalogo({ sistemas }: { sistemas: SistemaCatalogo[] }) {
               <PencilSquareIcon className="size-4" /> Editar sistema
             </button>
           </div>
-          <div className="overflow-x-auto">
-            <table className="tabla">
-              <thead>
-                <tr>
-                  <th className="w-16">N° anexo</th>
-                  <th>Título del anexo</th>
-                  <th>Unidad responsable</th>
-                  <th className="text-center">Cupos</th>
-                  <th className="text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.anexos.map((a) => (
-                  <tr key={a.id}>
-                    <td className="font-semibold tabular-nums text-slate-900">{a.numero}</td>
-                    <td className="min-w-64 text-slate-800">{a.titulo}</td>
-                    <td className="min-w-48 text-slate-600">{a.unidadResponsable}</td>
-                    <td className="text-center tabular-nums">{a.cuposReferencia}</td>
-                    <td className="text-right">
-                      <button
-                        type="button"
-                        className={clsBoton("fantasma", "sm")}
-                        onClick={() => setEdicion({ tipo: "anexo", anexo: a, sistema: s })}
-                        aria-label={`Editar anexo ${a.numero}`}
-                      >
-                        <PencilSquareIcon className="size-4" /> Editar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {s.activo ? (
+            <TablaAnexos sistema={s} onEditar={(a) => setEdicion({ tipo: "anexo", anexo: a, sistema: s })} />
+          ) : (
+            <details className="border-t border-slate-200">
+              <summary className="cursor-pointer px-4 py-2.5 text-[13px] font-medium text-slate-500 hover:text-slate-800 sm:px-5">
+                Ver sus {s.anexos.length} {s.anexos.length === 1 ? "anexo" : "anexos"} (se conservan en el historial)
+              </summary>
+              <TablaAnexos sistema={s} onEditar={(a) => setEdicion({ tipo: "anexo", anexo: a, sistema: s })} />
+            </details>
+          )}
         </Tarjeta>
       ))}
 
@@ -137,6 +128,48 @@ export function GestionCatalogo({ sistemas }: { sistemas: SistemaCatalogo[] }) {
           <FormularioAnexo key={`a${edicion.anexo.id}`} anexo={edicion.anexo} onListo={() => setEdicion(null)} />
         )}
       </Modal>
+    </div>
+  );
+}
+
+function TablaAnexos({ sistema, onEditar }: { sistema: SistemaCatalogo; onEditar: (a: AnexoCatalogo) => void }) {
+  return (
+    <div className="desplazable bg-white">
+      <table className="tabla tabla-apilable">
+        <thead>
+          <tr>
+            <th className="w-20">N° anexo</th>
+            <th>Título del anexo</th>
+            <th>Unidad responsable</th>
+            <th className="text-right">Cupos</th>
+            <th className="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sistema.anexos.map((a) => (
+            <tr key={a.id}>
+              <td className="ocultar-movil font-semibold tabular-nums text-slate-900">{a.numero}</td>
+              <td className="celda-principal min-w-64 text-slate-800">
+                <span>
+                  <span className="font-semibold tabular-nums md:hidden">{a.numero} · </span>
+                  {a.titulo}
+                </span>
+              </td>
+              <td data-label="Unidad responsable" className="min-w-48 text-slate-600">
+                {a.unidadResponsable}
+              </td>
+              <td data-label="Cupos" className="text-right tabular-nums">
+                {a.cuposReferencia}
+              </td>
+              <td className="celda-acciones text-right">
+                <button type="button" className={clsBoton("fantasma", "sm")} onClick={() => onEditar(a)} aria-label={`Editar anexo ${a.numero}`}>
+                  <PencilSquareIcon className="size-4" /> Editar
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -210,10 +243,51 @@ function FormularioSistema({ sistema, onListo }: { sistema: SistemaCatalogo; onL
         <Campo etiqueta="Archivo fuente" htmlFor={id("archivo")} error={errores.archivoFuente}>
           <input id={id("archivo")} name="archivoFuente" defaultValue={sistema.archivoFuente ?? ""} maxLength={200} className="campo font-mono text-xs" />
         </Campo>
+        <Campo
+          etiqueta="Enlace de inscripción"
+          htmlFor={id("slug")}
+          error={errores.slug}
+          ayuda="Formulario propio del sistema. Si lo cambia, el enlace que ya compartió deja de funcionar."
+          className="sm:col-span-2"
+          requerido
+        >
+          <div className="flex items-stretch">
+            <span className="inline-flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-3 font-mono text-xs text-slate-500">
+              /inscripcion/
+            </span>
+            <input
+              id={id("slug")}
+              name="slug"
+              defaultValue={sistema.slug}
+              maxLength={60}
+              className="campo rounded-l-none font-mono text-xs"
+              aria-invalid={!!errores.slug}
+            />
+          </div>
+        </Campo>
+        <Campo
+          etiqueta="Enlace del formato de anexos"
+          htmlFor={id("formato")}
+          error={errores.enlaceFormato}
+          ayuda="Opcional. Archivo de anexos de este sistema (Google Drive, OneDrive…). Se muestra en su formulario de inscripción."
+          className="sm:col-span-2"
+        >
+          <input
+            id={id("formato")}
+            name="enlaceFormato"
+            type="url"
+            inputMode="url"
+            defaultValue={sistema.enlaceFormato ?? ""}
+            placeholder="https://drive.google.com/…"
+            maxLength={500}
+            className="campo font-mono text-xs"
+            aria-invalid={!!errores.enlaceFormato}
+          />
+        </Campo>
       </div>
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input type="checkbox" name="activo" defaultChecked={sistema.activo} className="accent-primario" />
-        Sistema activo (visible en el formulario público de inscripción)
+        Sistema activo (recibe inscripciones y figura en el resumen y los reportes)
       </label>
       <Pie pendiente={pendiente} onCancelar={onListo} />
     </form>

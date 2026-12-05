@@ -47,20 +47,23 @@ export const ETIQUETA_ESTADO_INSCRIPCION: Record<EstadoInscripcion, string> = {
   retirado: "Retirado",
 };
 
-/** Clases Tailwind para insignias de estado de revisión. */
+/**
+ * Color (punto de la insignia y segmento de la barra) de cada estado de revisión.
+ * Paleta validada para daltonismo; el estado siempre se muestra con su etiqueta.
+ */
 export const COLOR_ESTADO_REVISION: Record<EstadoRevision, string> = {
-  pendiente: "bg-slate-100 text-slate-700 ring-slate-300",
-  en_revision: "bg-sky-50 text-sky-800 ring-sky-300",
-  observado: "bg-amber-50 text-amber-800 ring-amber-300",
-  conforme: "bg-emerald-50 text-emerald-800 ring-emerald-300",
-  no_aplica: "bg-violet-50 text-violet-800 ring-violet-300",
+  pendiente: "bg-estado-pendiente",
+  en_revision: "bg-estado-revision",
+  observado: "bg-estado-observado",
+  conforme: "bg-estado-conforme",
+  no_aplica: "bg-estado-no-aplica",
 };
 
 export const COLOR_ESTADO_INSCRIPCION: Record<EstadoInscripcion, string> = {
-  pendiente: "bg-amber-50 text-amber-800 ring-amber-300",
-  confirmado: "bg-emerald-50 text-emerald-800 ring-emerald-300",
-  rechazado: "bg-red-50 text-red-700 ring-red-300",
-  retirado: "bg-slate-100 text-slate-600 ring-slate-300",
+  pendiente: "bg-estado-espera",
+  confirmado: "bg-estado-conforme",
+  rechazado: "bg-estado-rechazado",
+  retirado: "bg-estado-inactivo",
 };
 
 /** Un anexo cuenta como revisado si está Conforme o No aplica (igual que el Excel). */
@@ -87,6 +90,11 @@ export function nombreCompleto(p: { nombres: string; apellidos: string }): strin
 /** "Planeamiento Estratégico" (n° 1) → "01. Planeamiento Estratégico" como en el Excel */
 export function etiquetaSistema(s: { numero: number; nombre: string }): string {
   return `${String(s.numero).padStart(2, "0")}. ${s.nombre}`;
+}
+
+/** Ruta del formulario público: general (todos los sistemas) o el enlace propio de un sistema. */
+export function rutaInscripcion(slug?: string | null): string {
+  return slug ? `/inscripcion/${slug}` : "/inscripcion";
 }
 
 export function formatPorcentaje(valor: number): string {

@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUsuario } from "@/lib/auth/usuario";
-import { etiquetaSistema, formatPorcentaje, nombreContraloria, porcentajeRevisado } from "@/lib/dominio";
+import { etiquetaSistema, formatPorcentaje, nombreContraloria, porcentajeRevisado, rutaInscripcion } from "@/lib/dominio";
 import { formatFecha } from "@/lib/fechas";
 import { esAdmin, puedeGestionarResponsables } from "@/lib/permisos";
-import { BadgeEstadoRevision, BarraProgreso, EncabezadoPagina, Tarjeta, TituloTarjeta } from "@/components/ui/basicos";
+import { origenPublico } from "@/lib/url";
+import { BadgeEstadoRevision, BarraProgreso, Chip, cn, EncabezadoPagina, Tarjeta, TituloTarjeta } from "@/components/ui/basicos";
+import { CopiarEnlace } from "@/components/ui/copiar-enlace";
 import { IconoSistema } from "@/components/ui/icono-sistema";
 import { ResponsablesSistema, type FilaResponsable } from "./responsables-sistema";
 
@@ -32,6 +34,7 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
     },
   });
   if (!sistema) notFound();
+  const enlaceInscripcion = `${await origenPublico()}${rutaInscripcion(sistema.slug)}`;
 
   const conteo = { conforme: 0, no_aplica: 0 };
   for (const a of sistema.anexos) if (a.estadoRevision === "conforme" || a.estadoRevision === "no_aplica") conteo[a.estadoRevision]++;
@@ -64,35 +67,63 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
       <EncabezadoPagina
         migas={[{ href: "/sistemas", texto: "Sistemas" }, { texto: etiquetaSistema(sistema) }]}
         titulo={
-          <span className="flex items-center gap-3">
-            <IconoSistema icono={sistema.icono} className="size-8 text-primario" />
-            <span className="uppercase">{sistema.nombre}</span>
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white ring-1 ring-slate-200 ring-inset">
+              <IconoSistema icono={sistema.icono} className="size-5 text-primario" />
+            </span>
+            <span>{sistema.nombre}</span>
+            {!sistema.activo && <Chip tono="inactivo">Inactivo</Chip>}
           </span>
         }
-        subtitulo={`${sistema.anexos.length} anexo(s) · ${formatPorcentaje(porcentaje)} revisado`}
+        subtitulo={`${sistema.denominacion} · ${sistema.anexos.length} ${sistema.anexos.length === 1 ? "anexo" : "anexos"} · ${formatPorcentaje(porcentaje)} revisado`}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Tarjeta className="lg:col-span-1">
+      <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
+        <Tarjeta className="xl:col-span-1">
           <TituloTarjeta titulo="Datos del sistema" />
-          <dl className="space-y-3 px-5 py-4 text-sm">
+          <dl className="grid gap-4 px-4 py-4 text-sm sm:grid-cols-2 sm:px-5 xl:grid-cols-1">
             {datos.map(([k, v]) => (
-              <div key={k}>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{k}</dt>
-                <dd className="mt-0.5 break-words text-slate-800">{v || "—"}</dd>
+              <div key={k} className="min-w-0">
+                <dt className="text-xs text-slate-500">{k}</dt>
+                <dd className="mt-0.5 wrap-break-word text-slate-800">{v || "—"}</dd>
               </div>
             ))}
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Avance de revisión</dt>
-              <dd className="mt-1.5 flex items-center gap-2">
+              <dt className="text-xs text-slate-500">Formato de anexos</dt>
+              <dd className="mt-0.5">
+                {sistema.enlaceFormato ? (
+                  <a href={sistema.enlaceFormato} target="_blank" rel="noopener noreferrer" className="font-medium text-primario hover:underline">
+                    Abrir formato del sistema
+                  </a>
+                ) : (
+                  <span className="text-slate-500">Sin enlace{esAdmin(usuario) && " (se agrega en Administración → Catálogo)"}</span>
+                )}
+              </dd>
+            </div>
+            <div className="sm:col-span-2 xl:col-span-1">
+              <dt className="text-xs text-slate-500">Enlace de inscripción del sistema</dt>
+              <dd className="mt-1.5">
+                {sistema.activo ? (
+                  <>
+                    <CopiarEnlace enlace={enlaceInscripcion} etiqueta={`Enlace de inscripción de ${sistema.nombre}`} compacto />
+                    <p className="mt-1 text-xs text-slate-500">Compártalo con el equipo del sistema: solo muestra estos anexos.</p>
+                  </>
+                ) : (
+                  <span className="text-slate-500">Sistema inactivo: no recibe inscripciones.</span>
+                )}
+              </dd>
+            </div>
+            <div className="sm:col-span-2 xl:col-span-1">
+              <dt className="text-xs text-slate-500">Avance de revisión</dt>
+              <dd className="mt-2 flex items-center gap-3">
                 <BarraProgreso valor={porcentaje} etiqueta="Avance del sistema" />
-                <span className="text-xs font-semibold tabular-nums">{formatPorcentaje(porcentaje)}</span>
+                <span className="w-12 shrink-0 text-right text-xs font-semibold tabular-nums">{formatPorcentaje(porcentaje)}</span>
               </dd>
             </div>
           </dl>
         </Tarjeta>
 
-        <div className="lg:col-span-2">
+        <div className="min-w-0 xl:col-span-2">
           <ResponsablesSistema
             sistemaId={sistema.id}
             filas={filas}
@@ -102,10 +133,10 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
         </div>
       </div>
 
-      <Tarjeta className="mt-6 overflow-hidden">
-        <TituloTarjeta titulo="Anexos del sistema" descripcion="Haga clic en un anexo para ver su detalle, registrar la revisión y gestionar integrantes." />
-        <div className="overflow-x-auto">
-          <table className="tabla min-w-[900px]">
+      <Tarjeta className="mt-4 overflow-hidden sm:mt-6">
+        <TituloTarjeta titulo="Anexos del sistema" descripcion="Abra un anexo para ver su detalle, registrar la revisión y gestionar integrantes." />
+        <div className="desplazable">
+          <table className="tabla tabla-apilable md:min-w-[900px]">
             <thead>
               <tr>
                 <th>N° anexo</th>
@@ -113,8 +144,8 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
                 <th>Unidad responsable</th>
                 <th>Estado de revisión</th>
                 <th>Profesional asignado</th>
-                <th className="text-center">Integrantes / cupos</th>
-                <th className="text-center">Por aprobar</th>
+                <th className="text-right">Integrantes / cupos</th>
+                <th className="text-right">Por aprobar</th>
               </tr>
             </thead>
             <tbody>
@@ -123,26 +154,35 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
                 const pendientes = a.inscripciones.length - confirmados;
                 return (
                   <tr key={a.id}>
-                    <td className="font-semibold">
-                      <Link href={`/anexos/${a.id}`} className="text-primario hover:underline">
+                    <td className="ocultar-movil font-semibold tabular-nums">
+                      <Link href={`/anexos/${a.id}`} className="text-slate-900 hover:text-primario">
                         {a.numero}
                       </Link>
                     </td>
-                    <td className="max-w-md">
-                      <Link href={`/anexos/${a.id}`} className="hover:text-primario hover:underline">
+                    <td className="celda-principal max-w-md">
+                      <Link href={`/anexos/${a.id}`} className="font-medium text-slate-900 hover:text-primario">
+                        <span className="font-semibold md:hidden">{a.numero} · </span>
                         {a.titulo}
                       </Link>
                     </td>
-                    <td className="text-slate-600">{a.unidadResponsable}</td>
-                    <td>
-                      <BadgeEstadoRevision estado={a.estadoRevision} />
+                    <td data-label="Unidad responsable" className="text-slate-600">
+                      {a.unidadResponsable}
                     </td>
-                    <td className="text-slate-700">{a.profesionalAsignado ?? "—"}</td>
-                    <td className="text-center tabular-nums">
-                      {confirmados} <span className="text-slate-400">/ {a.cuposReferencia}</span>
+                    <td data-label="Estado">
+                      <span>
+                        <BadgeEstadoRevision estado={a.estadoRevision} />
+                      </span>
                     </td>
-                    <td className="text-center tabular-nums">
-                      {pendientes > 0 ? <span className="font-semibold text-primario">{pendientes}</span> : <span className="text-slate-400">0</span>}
+                    <td data-label="Profesional" className={cn("text-slate-700", !a.profesionalAsignado && "ocultar-movil")}>
+                      {a.profesionalAsignado ?? "—"}
+                    </td>
+                    <td data-label="Integrantes / cupos" className="text-right tabular-nums">
+                      <span>
+                        {confirmados} <span className="text-slate-400">/ {a.cuposReferencia}</span>
+                      </span>
+                    </td>
+                    <td data-label="Por aprobar" className="text-right tabular-nums">
+                      {pendientes > 0 ? <span className="font-semibold text-primario">{pendientes}</span> : <span className="text-slate-300">0</span>}
                     </td>
                   </tr>
                 );

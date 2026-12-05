@@ -9,10 +9,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div>
       <EncabezadoPagina
         titulo="Administración"
-        subtitulo="Usuarios y roles, formulario público de inscripción, catálogo de sistemas y anexos, y log de auditoría."
+        subtitulo="Usuarios y roles, formularios de inscripción, catálogo de sistemas y anexos, y log de auditoría."
       />
       <SubNavAdmin />
-      <div className="mt-6">{children}</div>
+      <div className="mt-5 sm:mt-6">{children}</div>
     </div>
   );
 }

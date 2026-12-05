@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowDownTrayIcon, UsersIcon } from "@heroicons/react/24/outline";
 import type { EstadoInscripcion, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUsuario } from "@/lib/auth/usuario";
 import { leerPaginacion, param } from "@/lib/acciones";
 import { ESTADOS_INSCRIPCION, ETIQUETA_ESTADO_INSCRIPCION, etiquetaSistema } from "@/lib/dominio";
-import { EncabezadoPagina, Tarjeta, Vacio, clsBoton, cn } from "@/components/ui/basicos";
+import { clsBoton, cn, EncabezadoPagina, Kpi, Tarjeta, Vacio } from "@/components/ui/basicos";
+import { FiltrosPlegables } from "@/components/ui/filtros";
 import { Paginacion } from "@/components/ui/paginacion";
 
 export const metadata: Metadata = { title: "Integrantes" };
@@ -73,33 +75,27 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
       />
 
       {eliminado && (
-        <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-800 ring-1 ring-emerald-200" role="status">
+        <p className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-[13px] text-emerald-900" role="status">
           El integrante fue eliminado junto con sus inscripciones.
         </p>
       )}
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        {[
-          ["Personas registradas", totalGeneral],
-          ["Con inscripción confirmada", confirmados],
-          ["Con inscripción por revisar", pendientes],
-        ].map(([etiqueta, valor]) => (
-          <Tarjeta key={etiqueta} className="p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{etiqueta}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{valor}</p>
-          </Tarjeta>
-        ))}
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <Kpi etiqueta="Personas registradas" valor={totalGeneral} />
+        <Kpi etiqueta="Con inscripción confirmada" valor={confirmados} />
+        <Kpi etiqueta="Por revisar" valor={pendientes} tono={pendientes > 0 ? "ambar" : "neutro"} />
       </div>
 
-      <Tarjeta className="mb-4 p-4">
-        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1fr_auto]">
+      <Tarjeta className="mb-4 p-3 sm:p-4">
+        <FiltrosPlegables activos={Boolean(hayFiltros)}>
+        <form method="get" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1.5fr_1fr_auto]">
           <input type="hidden" name="porPagina" value={porPagina} />
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Buscar</span>
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Buscar</span>
             <input type="search" name="q" defaultValue={q} placeholder="DNI, nombres o apellidos" className="campo" />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Sistema</span>
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Sistema</span>
             <select name="sistema" defaultValue={sistemaId ?? ""} className="campo">
               <option value="">Todos</option>
               {sistemas.map((s) => (
@@ -110,7 +106,7 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
             </select>
           </label>
           <label className="text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Estado de inscripción</span>
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Estado de inscripción</span>
             <select name="estado" defaultValue={estado ?? ""} className="campo">
               <option value="">Cualquiera</option>
               {ESTADOS_INSCRIPCION.map((e) => (
@@ -120,39 +116,40 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
               ))}
             </select>
           </label>
-          <div className="flex items-end gap-2">
-            <button type="submit" className={clsBoton("primario")}>
+          <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-1">
+            <button type="submit" className={cn(clsBoton("primario"), "h-10 flex-1 xl:flex-none")}>
               Filtrar
             </button>
             {hayFiltros && (
-              <Link href="/integrantes" className={clsBoton("fantasma")}>
+              <Link href="/integrantes" className={cn(clsBoton("secundario"), "h-10")}>
                 Limpiar
               </Link>
             )}
           </div>
         </form>
+        </FiltrosPlegables>
       </Tarjeta>
 
-      <Tarjeta>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+      <Tarjeta className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5">
           <p className="text-sm text-slate-600" role="status">
             <strong className="text-slate-900">{total}</strong> {total === 1 ? "persona" : "personas"}
             {hayFiltros ? " con estos filtros" : " en el directorio"}
           </p>
           <div className="flex gap-2">
-            <a href="/api/reportes/integrantes?formato=xlsx" className={clsBoton("secundario")}>
-              Excel (completo)
+            <a href="/api/reportes/integrantes?formato=xlsx" className={clsBoton("secundario", "sm")}>
+              <ArrowDownTrayIcon className="size-4" /> Excel
             </a>
-            <a href="/api/reportes/integrantes?formato=pdf" className={clsBoton("secundario")}>
-              PDF (completo)
+            <a href="/api/reportes/integrantes?formato=pdf" className={clsBoton("secundario", "sm")}>
+              <ArrowDownTrayIcon className="size-4" /> PDF
             </a>
           </div>
         </div>
         {integrantes.length === 0 ? (
-          <Vacio titulo={hayFiltros ? "No hay integrantes con estos filtros." : "Aún no hay integrantes registrados."} />
+          <Vacio icono={<UsersIcon />} titulo={hayFiltros ? "No hay integrantes con estos filtros." : "Aún no hay integrantes registrados."} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="tabla">
+          <div className="desplazable">
+            <table className="tabla tabla-apilable">
               <thead>
                 <tr>
                   <th className="w-12 text-center">N°</th>
@@ -169,19 +166,25 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
                   const ordenadas = [...i.inscripciones].sort((a, b) => a.anexo.orden - b.anexo.orden);
                   return (
                     <tr key={i.id}>
-                      <td className="text-center font-semibold tabular-nums text-slate-500">{skip + indice + 1}</td>
-                      <td className="tabular-nums">{i.dni}</td>
-                      <td className="min-w-48">
-                        <Link href={`/integrantes/${i.id}`} className="font-medium text-slate-900 hover:text-primario hover:underline">
-                          {i.apellidos}, {i.nombres}
-                        </Link>
-                        {i.correo && (
-                          <a href={`mailto:${i.correo}`} className="block text-xs text-slate-500 hover:underline">
-                            {i.correo}
-                          </a>
-                        )}
+                      <td className="ocultar-movil text-center tabular-nums text-slate-400">{skip + indice + 1}</td>
+                      <td data-label="DNI" className="ocultar-movil tabular-nums">
+                        {i.dni}
                       </td>
-                      <td className="tabular-nums">
+                      <td className="celda-principal min-w-48">
+                        <div>
+                          <Link href={`/integrantes/${i.id}`} className="font-medium text-slate-900 hover:text-primario">
+                            {i.apellidos}, {i.nombres}
+                          </Link>
+                          <span className="block text-xs text-slate-500 tabular-nums md:hidden">DNI {i.dni}</span>
+                          {i.correo && (
+                            <a href={`mailto:${i.correo}`} className="block text-xs break-all text-slate-500 hover:underline">
+                              {i.correo}
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                      <td data-label="Celular" className="tabular-nums">
+                        <div>
                         <a href={`tel:${i.celular}`} className="hover:underline">
                           {i.celular}
                         </a>
@@ -193,12 +196,15 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
                         >
                           WhatsApp
                         </a>
+                        </div>
                       </td>
-                      <td className="text-xs text-slate-600">
-                        {i.cargo ?? "—"}
-                        {i.unidadOrganica && <span className="block text-slate-500">{i.unidadOrganica}</span>}
+                      <td data-label="Cargo" className="text-xs text-slate-600">
+                        <div>
+                          {i.cargo ?? "—"}
+                          {i.unidadOrganica && <span className="block text-slate-500">{i.unidadOrganica}</span>}
+                        </div>
                       </td>
-                      <td className="min-w-40">
+                      <td data-label="Sistema / anexos" className="min-w-40">
                         {ordenadas.length === 0 ? (
                           <span className="text-xs text-slate-400">Sin inscripciones activas</span>
                         ) : (
@@ -211,13 +217,12 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
                                 key={ins.id}
                                 href={`/anexos/${ins.anexo.id}`}
                                 title={ins.estado === "confirmado" ? "Confirmado" : "Pendiente de revisión"}
-                                className={cn(
-                                  "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ring-1 ring-inset hover:opacity-80",
-                                  ins.estado === "confirmado"
-                                    ? "bg-emerald-50 text-emerald-800 ring-emerald-300"
-                                    : "bg-amber-50 text-amber-800 ring-amber-300",
-                                )}
+                                className="inline-flex items-center gap-1.5 rounded-md bg-white px-2 py-0.5 text-xs font-medium text-slate-700 tabular-nums ring-1 ring-slate-200 ring-inset hover:bg-slate-50"
                               >
+                                <span
+                                  className={cn("size-1.5 rounded-full", ins.estado === "confirmado" ? "bg-estado-conforme" : "bg-estado-espera")}
+                                  aria-hidden
+                                />
                                 {ins.anexo.numero}
                                 {ins.estado === "pendiente" && " · pend."}
                               </Link>
@@ -225,7 +230,7 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
                           </div>
                         )}
                       </td>
-                      <td className="whitespace-nowrap text-xs tabular-nums text-slate-600">
+                      <td data-label="Registrado" className="whitespace-nowrap text-xs tabular-nums text-slate-600">
                         {i.createdAt.toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric" })}
                       </td>
                     </tr>

@@ -50,6 +50,7 @@ export async function obtenerDatosRct(opciones: { incluirPendientes?: boolean; s
       denominacion: s.denominacion,
       enteRector: s.enteRector,
       archivoFuente: s.archivoFuente,
+      enlaceFormato: s.enlaceFormato,
       unidadResponsable: s.unidadResponsable,
       dependeDe: s.dependeDe,
       anexos,

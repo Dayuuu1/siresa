@@ -75,12 +75,12 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
         ]}
         titulo={
           <span>
-            <span className="text-primario">Anexo {anexo.numero}</span> · {anexo.titulo}
+            <span className="tabular-nums text-slate-400">Anexo {anexo.numero}</span> <span className="text-slate-300">·</span> {anexo.titulo}
           </span>
         }
         subtitulo={
           <span className="flex flex-wrap items-center gap-2">
-            <IconoSistema icono={anexo.sistema.icono} className="size-4 text-primario" />
+            <IconoSistema icono={anexo.sistema.icono} className="size-4 text-slate-400" />
             {etiquetaSistema(anexo.sistema)} <BadgeEstadoRevision estado={anexo.estadoRevision} />
           </span>
         }
@@ -104,20 +104,20 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Tarjeta className="lg:col-span-3">
+      <div className="grid gap-4 sm:gap-6 xl:grid-cols-5">
+        <Tarjeta className="xl:col-span-3">
           <TituloTarjeta titulo="Ficha del anexo" descripcion="Según el cuadro consolidado de formatos RCT." />
           <dl className="divide-y divide-slate-100">
             {ficha.map(([k, v]) => (
-              <div key={k} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-3 sm:gap-4">
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{k}</dt>
+              <div key={k} className="grid gap-1 px-4 py-3.5 text-sm sm:grid-cols-3 sm:gap-4 sm:px-5">
+                <dt className="text-[13px] text-slate-500">{k}</dt>
                 <dd className="whitespace-pre-line text-slate-800 sm:col-span-2">{v}</dd>
               </div>
             ))}
           </dl>
         </Tarjeta>
 
-        <Tarjeta className="lg:col-span-2">
+        <Tarjeta className="self-start xl:col-span-2">
           <TituloTarjeta
             titulo="Avance de revisión"
             descripcion={puedeRevisar ? "Estado, profesional asignado, fecha y observaciones." : undefined}
@@ -134,7 +134,7 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
               sugerencias={confirmados.map((i) => nombreCompleto(i.integrante))}
             />
           ) : (
-            <dl className="space-y-3 px-5 py-4 text-sm">
+            <dl className="space-y-4 px-4 py-4 text-sm sm:px-5">
               {(
                 [
                   ["Estado de revisión", ETIQUETA_ESTADO_REVISION[anexo.estadoRevision]],
@@ -144,7 +144,7 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
                 ] as const
               ).map(([k, v]) => (
                 <div key={k}>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{k}</dt>
+                  <dt className="text-xs text-slate-500">{k}</dt>
                   <dd className="mt-0.5 whitespace-pre-line text-slate-800">{v}</dd>
                 </div>
               ))}
@@ -153,7 +153,7 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
         </Tarjeta>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-4 sm:mt-6">
         <IntegrantesAnexo
           anexo={{ id: anexo.id, numero: anexo.numero, cuposReferencia: anexo.cuposReferencia, sistemaId: anexo.sistemaId }}
           inscripciones={anexo.inscripciones.map((i) => ({
