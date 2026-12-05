@@ -8,10 +8,7 @@ export default function InscripcionLayout({ children }: LayoutProps<"/inscripcio
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-6">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">{ENTIDAD}</p>
-            <p className="text-lg font-bold tracking-tight text-slate-900">
-              SIRE<span className="text-primario">SA</span>
-              <span className="ml-2 text-sm font-medium text-slate-600">Rendición de Cuentas y Transferencia</span>
-            </p>
+            <p className="text-lg font-bold tracking-tight text-slate-900">Rendición de Cuentas y Transferencia</p>
           </div>
         </div>
       </header>

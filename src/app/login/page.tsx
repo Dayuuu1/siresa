@@ -18,9 +18,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <div className="mb-6 text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{ENTIDAD}</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-            SIRE<span className="text-primario">SA</span>
+            Rendición de Cuentas y Transferencia
           </h1>
-          <p className="mt-1 text-sm text-slate-600">Rendición de Cuentas y Transferencia · Sistemas Administrativos</p>
+          <p className="mt-1 text-sm text-slate-600">Sección I: Sistemas Administrativos</p>
         </div>
         <div className="rounded-xl border-t-4 border-primario bg-white p-6 shadow-sm ring-1 ring-slate-200">
           <LoginForm next={next} />

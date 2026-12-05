@@ -11,18 +11,23 @@ export type AnexoFormulario = {
   numero: string;
   titulo: string;
   unidadResponsable: string;
-  cupos: number;
-  confirmados: number;
+  registrados: { id: number; nombre: string }[];
 };
 
 export type SistemaFormulario = {
   id: number;
   etiqueta: string;
+  seccion: boolean;
+  total: number;
   unidadResponsable: string;
   anexos: AnexoFormulario[];
 };
 
 type Exito = Extract<RespuestaInscripcion, { ok: true }>;
+
+function textoOpcion(s: SistemaFormulario) {
+  return `${s.total > 0 ? "🟢" : "⚪"} ${s.etiqueta} (${s.total} ${s.total === 1 ? "registrado" : "registrados"})`;
+}
 
 export function FormularioInscripcion({ sistemas }: { sistemas: SistemaFormulario[] }) {
   const [sistemaId, setSistemaId] = useState<number | null>(null);
@@ -81,13 +86,13 @@ export function FormularioInscripcion({ sistemas }: { sistemas: SistemaFormulari
       )}
 
       <Seccion numero={1} titulo="Datos personales">
-        <CamposIntegrante errores={errores} prefijo="pub" />
+        <CamposIntegrante errores={errores} prefijo="pub" conOficina={false} />
       </Seccion>
 
       <Seccion numero={2} titulo="¿Dónde desea participar?">
         <div>
           <label htmlFor="sistemaId" className="mb-1 block text-sm font-medium text-slate-700">
-            Sistema administrativo<span className="ml-0.5 text-primario">*</span>
+            Sección / sistema administrativo<span className="ml-0.5 text-primario">*</span>
           </label>
           <select
             id="sistemaId"
@@ -99,14 +104,29 @@ export function FormularioInscripcion({ sistemas }: { sistemas: SistemaFormulari
             required
           >
             <option value="">Seleccione…</option>
-            {sistemas.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.etiqueta}
-              </option>
-            ))}
+            <optgroup label="Sección I: Sistemas administrativos">
+              {sistemas.filter((s) => !s.seccion).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {textoOpcion(s)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Otras secciones">
+              {sistemas.filter((s) => s.seccion).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {textoOpcion(s)}
+                </option>
+              ))}
+            </optgroup>
           </select>
+          <p className="mt-1 text-xs text-slate-500">🟢 con personas registradas · ⚪ sin registros</p>
+          {sistema && (
+            <p className="mt-2 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
+              Total de personas registradas en esta opción: {sistema.total}
+            </p>
+          )}
           {errores.sistemaId && <p className="mt-1 text-xs text-red-600">{errores.sistemaId}</p>}
-          {sistema && <p className="mt-1 text-xs text-slate-500">Unidad responsable principal: {sistema.unidadResponsable}</p>}
+          {sistema && !sistema.seccion && <p className="mt-1 text-xs text-slate-500">Unidad responsable principal: {sistema.unidadResponsable}</p>}
         </div>
 
         {sistema && (
@@ -115,7 +135,7 @@ export function FormularioInscripcion({ sistemas }: { sistemas: SistemaFormulari
               Anexo(s) en los que desea participar<span className="ml-0.5 text-primario">*</span>
             </legend>
             <p id="ayuda-anexos" className="mt-0.5 text-xs text-slate-500">
-              Puede marcar uno o varios. Los cupos son referenciales.
+              Puede marcar uno o varios.
             </p>
             <div className="mt-3 grid gap-2.5" data-error={errores.anexoIds ? "true" : undefined} tabIndex={errores.anexoIds ? -1 : undefined}>
               {sistema.anexos.map((a) => (
@@ -125,29 +145,6 @@ export function FormularioInscripcion({ sistemas }: { sistemas: SistemaFormulari
             {errores.anexoIds && <p className="mt-2 text-xs text-red-600">{errores.anexoIds}</p>}
           </fieldset>
         )}
-      </Seccion>
-
-      <Seccion numero={3} titulo="Autorización">
-        <label
-          className={cn(
-            "flex cursor-pointer gap-3 rounded-lg p-3 text-sm leading-relaxed text-slate-700 ring-1",
-            errores.consentimiento ? "bg-red-50 ring-red-300" : "bg-slate-50 ring-slate-200",
-          )}
-        >
-          <input
-            type="checkbox"
-            name="consentimiento"
-            className="mt-1 size-4 shrink-0 accent-[#d32f2f]"
-            aria-invalid={errores.consentimiento ? true : undefined}
-            required
-          />
-          <span>
-            Autorizo al Gobierno Regional de Madre de Dios el tratamiento de mis datos personales con la finalidad de
-            conformar el equipo de Rendición de Cuentas y Transferencia, conforme a la Ley N° 29733, Ley de Protección
-            de Datos Personales, y su Reglamento. Declaro que la información consignada es verdadera.
-          </span>
-        </label>
-        {errores.consentimiento && <p className="mt-1 text-xs text-red-600">{errores.consentimiento}</p>}
       </Seccion>
 
       <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -177,7 +174,6 @@ function Seccion({ numero, titulo, children }: { numero: number; titulo: string;
 }
 
 function TarjetaAnexo({ anexo, unico }: { anexo: AnexoFormulario; unico: boolean }) {
-  const cubiertos = anexo.confirmados >= anexo.cupos;
   return (
     <label className="flex cursor-pointer gap-3 rounded-lg p-3 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 has-[:checked]:bg-primario-suave has-[:checked]:ring-primario">
       <input
@@ -188,23 +184,24 @@ function TarjetaAnexo({ anexo, unico }: { anexo: AnexoFormulario; unico: boolean
         className="mt-1 size-4 shrink-0 accent-[#d32f2f]"
       />
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <span className="text-sm font-semibold text-slate-900">
-            Anexo {anexo.numero} · <span className="font-medium">{anexo.titulo}</span>
-          </span>
-          <span
-            className={cn(
-              "whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ring-1",
-              cubiertos ? "bg-sky-50 text-sky-800 ring-sky-200" : "bg-emerald-50 text-emerald-800 ring-emerald-200",
-            )}
-          >
-            {anexo.confirmados} de {anexo.cupos} cupos
-          </span>
+        <span className="block text-sm font-semibold text-slate-900">
+          Anexo {anexo.numero} · <span className="font-medium">{anexo.titulo}</span>
         </span>
-        <span className="mt-0.5 block text-xs text-slate-500">Unidad responsable: {anexo.unidadResponsable}</span>
-        {cubiertos && (
-          <span className="mt-0.5 block text-xs text-sky-700">Cupos referenciales cubiertos; puede inscribirse igualmente.</span>
+        {anexo.unidadResponsable !== "Por definir" && (
+          <span className="mt-0.5 block text-xs text-slate-500">Unidad responsable: {anexo.unidadResponsable}</span>
         )}
+        <span className="mt-2 block border-t border-slate-200 pt-2 text-xs text-slate-700">
+          {anexo.registrados.length === 0 ? (
+            <span className="text-slate-500">Aún no hay personas registradas.</span>
+          ) : (
+            <>
+              <span className="font-semibold">Ya registrados ({anexo.registrados.length}):</span>
+              {anexo.registrados.map((r) => (
+                <span key={r.id} className="mt-0.5 block">• {r.nombre}</span>
+              ))}
+            </>
+          )}
+        </span>
       </span>
     </label>
   );

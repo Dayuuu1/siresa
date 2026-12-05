@@ -127,7 +127,7 @@ function hojaConsolidado(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], usua
 
   const fuente = ws.getCell(`A${ultima + 2}`);
   fuente.value =
-    "Fuente: 11 archivos de formatos RCT Sección I (sistemas administrativos) y organigrama del GOREMAD. Datos actualizados desde SIRESA.";
+    "Fuente: 11 archivos de formatos RCT Sección I (sistemas administrativos) y organigrama del GOREMAD. Datos actualizados desde el sistema de Rendición de Cuentas y Transferencia.";
   fuente.font = { size: 9, italic: true, color: { argb: ARGB.gris } };
 
   ws.views = [{ state: "frozen", xSplit: 0, ySplit: FILA_INICIO_CONSOLIDADO - 1 }];

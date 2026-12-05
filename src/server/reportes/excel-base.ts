@@ -22,7 +22,7 @@ export const BORDE_FINO: Partial<ExcelJS.Borders> = {
 
 export function nuevoLibro(): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "SIRESA - GOREMAD";
+  wb.creator = "GOREMAD";
   wb.company = ENTIDAD;
   wb.created = new Date();
   // Excel recalcula las fórmulas (COUNTIF/COUNTIFS del Resumen) al abrir el libro.
@@ -72,7 +72,7 @@ export function tituloHoja(ws: ExcelJS.Worksheet, titulo: string, subtitulo: str
 }
 
 export function textoGenerado(usuario: string): string {
-  return `Generado por SIRESA el ${formatFechaHora(new Date())} — ${usuario}`;
+  return `Generado el ${formatFechaHora(new Date())} — ${usuario}`;
 }
 
 /**

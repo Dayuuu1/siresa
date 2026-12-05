@@ -72,7 +72,7 @@ export async function registrarInscripcionPublica(input: InscripcionPublicaInput
         integrante = { ...(await tx.integrante.create({ data: datos })), inscripciones: [] };
       } else if (!integrante.inscripciones.some((i) => i.estado === "confirmado")) {
         // Aún no validado por la comisión: se actualizan sus datos con lo último enviado.
-        await tx.integrante.update({ where: { id: integrante.id }, data: datos });
+        await tx.integrante.update({ where: { id: integrante.id }, data: { ...datos, unidadOrganica: datos.unidadOrganica ?? undefined } });
         datosActualizados = true;
       }
       // Si ya tiene inscripciones confirmadas, sus datos no se modifican desde el formulario

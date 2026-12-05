@@ -1,9 +1,9 @@
 /**
- * Limitador de envíos en memoria (por proceso): máx. 5 envíos por IP cada 10 minutos.
+ * Limitador de envíos en memoria (por proceso): máx. 100 envíos por IP cada 10 minutos.
  * Suficiente para un formulario institucional; con varias instancias, usar Redis u otro almacén.
  */
 const VENTANA_MS = 10 * 60 * 1000;
-const MAXIMO = 5;
+const MAXIMO = 100;
 
 const globalLimitador = globalThis as unknown as { limitadorInscripcion?: Map<string, number[]> };
 const registros = (globalLimitador.limitadorInscripcion ??= new Map<string, number[]>());

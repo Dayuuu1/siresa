@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ErrorValidacion, validar } from "@/lib/acciones";
 import { ErrorNegocio } from "@/lib/errores";
@@ -40,8 +41,8 @@ export async function enviarInscripcion(fd: FormData): Promise<RespuestaInscripc
   try {
     datos = validar(inscripcionPublicaSchema, {
       ...datosFormulario(fd),
+      cargo: "ETTE",
       anexoIds: fd.getAll("anexoIds").map(String),
-      consentimiento: fd.get("consentimiento") === "on",
     });
   } catch (e) {
     if (e instanceof ErrorValidacion) {
@@ -56,6 +57,7 @@ export async function enviarInscripcion(fd: FormData): Promise<RespuestaInscripc
 
   try {
     const r = await registrarInscripcionPublica(datos);
+    revalidatePath("/inscripcion");
     return {
       ok: true,
       nombre: r.nombre,

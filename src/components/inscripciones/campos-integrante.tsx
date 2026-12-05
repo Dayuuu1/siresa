@@ -12,11 +12,13 @@ export function CamposIntegrante({
   errores = {},
   prefijo = "int",
   dniBloqueado = false,
+  conOficina = true,
 }: {
   valores?: ValoresIntegrante;
   errores?: Record<string, string>;
   prefijo?: string;
   dniBloqueado?: boolean;
+  conOficina?: boolean;
 }) {
   const id = (c: string) => `${prefijo}-${c}`;
   const inv = (c: string) => (errores[c] ? true : undefined);
@@ -84,16 +86,18 @@ export function CamposIntegrante({
           aria-invalid={inv("correo")}
         />
       </Campo>
-      <Campo etiqueta="Cargo" htmlFor={id("cargo")} error={errores.cargo}>
+      <Campo etiqueta={conOficina ? "Cargo" : "Cargo (ETTE)"} htmlFor={id("cargo")} error={errores.cargo}>
         <input
           id={id("cargo")}
           name="cargo"
           maxLength={150}
-          defaultValue={valores.cargo ?? ""}
-          className="campo"
+          defaultValue={conOficina ? (valores.cargo ?? "") : "ETTE"}
+          readOnly={!conOficina}
+          className={conOficina ? "campo" : "campo bg-slate-200!"}
           aria-invalid={inv("cargo")}
         />
       </Campo>
+      {conOficina && (
       <Campo etiqueta="Oficina / unidad orgánica" htmlFor={id("unidadOrganica")} error={errores.unidadOrganica} className="sm:col-span-2">
         <input
           id={id("unidadOrganica")}
@@ -104,6 +108,7 @@ export function CamposIntegrante({
           aria-invalid={inv("unidadOrganica")}
         />
       </Campo>
+      )}
     </div>
   );
 }
