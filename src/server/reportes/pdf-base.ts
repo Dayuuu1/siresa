@@ -53,7 +53,7 @@ export function crearDocumento(meta: MetaPdf): jsPDF {
     title: pdfTexto(meta.titulo),
     subject: pdfTexto(meta.subtitulo ?? ""),
     author: pdfTexto(meta.usuario),
-    creator: "SIRESA - GOREMAD",
+    creator: "GOREMAD",
   });
   doc.setFont("helvetica", "normal");
   return doc;
@@ -172,7 +172,7 @@ export function finalizarDocumento(doc: jsPDF, meta: MetaPdf): Buffer {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(...GRIS_TEXTO);
-    doc.text(pdfTexto("SIRESA · Rendición de Cuentas y Transferencia - Sección I: Sistemas Administrativos"), MARGEN.left, alto - 7);
+    doc.text(pdfTexto("Rendición de Cuentas y Transferencia - Sección I: Sistemas Administrativos"), MARGEN.left, alto - 7);
     doc.text(`Página ${i} de ${total}`, ancho - MARGEN.right, alto - 7, { align: "right" });
   }
   return Buffer.from(doc.output("arraybuffer"));

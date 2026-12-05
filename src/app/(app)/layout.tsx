@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 pt-3 sm:px-6">
           <Link href="/" className="flex items-baseline gap-3">
             <span className="text-xl font-bold tracking-tight text-slate-900">
-              SIRE<span className="text-primario">SA</span>
+              Rendición de Cuentas y Transferencia
             </span>
             <span className="hidden text-xs font-medium uppercase tracking-wide text-slate-500 sm:inline">{ENTIDAD}</span>
           </Link>
@@ -60,7 +60,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </header>
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
       <footer className="border-t border-slate-200 bg-white py-3 text-center text-xs text-slate-500 no-imprimir">
-        SIRESA · Rendición de Cuentas y Transferencia – Sección I · {ENTIDAD}
+        Rendición de Cuentas y Transferencia – Sección I · {ENTIDAD}
       </footer>
     </div>
   );

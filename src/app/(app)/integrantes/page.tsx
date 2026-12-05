@@ -43,8 +43,11 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
       : {}),
   };
 
-  const [total, integrantes, sistemas] = await Promise.all([
+  const [total, totalGeneral, confirmados, pendientes, integrantes, sistemas] = await Promise.all([
     prisma.integrante.count({ where }),
+    prisma.integrante.count(),
+    prisma.integrante.count({ where: { inscripciones: { some: { estado: "confirmado" } } } }),
+    prisma.integrante.count({ where: { inscripciones: { some: { estado: "pendiente" } } } }),
     prisma.integrante.findMany({
       where,
       orderBy: [{ apellidos: "asc" }, { nombres: "asc" }],
@@ -53,7 +56,7 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
       include: {
         inscripciones: {
           where: { estado: { in: ["confirmado", "pendiente"] } },
-          include: { anexo: { select: { id: true, numero: true, orden: true } } },
+          include: { anexo: { select: { id: true, numero: true, orden: true, sistema: { select: { nombre: true } } } } },
         },
       },
     }),
@@ -74,6 +77,19 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
           El integrante fue eliminado junto con sus inscripciones.
         </p>
       )}
+
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        {[
+          ["Personas registradas", totalGeneral],
+          ["Con inscripción confirmada", confirmados],
+          ["Con inscripción por revisar", pendientes],
+        ].map(([etiqueta, valor]) => (
+          <Tarjeta key={etiqueta} className="p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{etiqueta}</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{valor}</p>
+          </Tarjeta>
+        ))}
+      </div>
 
       <Tarjeta className="mb-4 p-4">
         <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1fr_auto]">
@@ -118,6 +134,20 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
       </Tarjeta>
 
       <Tarjeta>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+          <p className="text-sm text-slate-600" role="status">
+            <strong className="text-slate-900">{total}</strong> {total === 1 ? "persona" : "personas"}
+            {hayFiltros ? " con estos filtros" : " en el directorio"}
+          </p>
+          <div className="flex gap-2">
+            <a href="/api/reportes/integrantes?formato=xlsx" className={clsBoton("secundario")}>
+              Excel (completo)
+            </a>
+            <a href="/api/reportes/integrantes?formato=pdf" className={clsBoton("secundario")}>
+              PDF (completo)
+            </a>
+          </div>
+        </div>
         {integrantes.length === 0 ? (
           <Vacio titulo={hayFiltros ? "No hay integrantes con estos filtros." : "Aún no hay integrantes registrados."} />
         ) : (
@@ -125,39 +155,57 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
             <table className="tabla">
               <thead>
                 <tr>
+                  <th className="w-12 text-center">N°</th>
                   <th>DNI</th>
                   <th>Apellidos y nombres</th>
                   <th>Celular</th>
-                  <th>Correo</th>
                   <th>Cargo</th>
-                  <th>Unidad orgánica</th>
-                  <th>Anexos</th>
+                  <th>Sistema / anexos</th>
+                  <th>Registrado</th>
                 </tr>
               </thead>
               <tbody>
-                {integrantes.map((i) => {
+                {integrantes.map((i, indice) => {
                   const ordenadas = [...i.inscripciones].sort((a, b) => a.anexo.orden - b.anexo.orden);
                   return (
                     <tr key={i.id}>
+                      <td className="text-center font-semibold tabular-nums text-slate-500">{skip + indice + 1}</td>
                       <td className="tabular-nums">{i.dni}</td>
                       <td className="min-w-48">
                         <Link href={`/integrantes/${i.id}`} className="font-medium text-slate-900 hover:text-primario hover:underline">
                           {i.apellidos}, {i.nombres}
                         </Link>
+                        {i.correo && (
+                          <a href={`mailto:${i.correo}`} className="block text-xs text-slate-500 hover:underline">
+                            {i.correo}
+                          </a>
+                        )}
                       </td>
                       <td className="tabular-nums">
                         <a href={`tel:${i.celular}`} className="hover:underline">
                           {i.celular}
                         </a>
+                        <a
+                          href={`https://wa.me/51${i.celular}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block text-xs font-medium text-emerald-700 hover:underline"
+                        >
+                          WhatsApp
+                        </a>
                       </td>
-                      <td className="text-xs text-slate-600">{i.correo ?? "—"}</td>
-                      <td className="text-xs text-slate-600">{i.cargo ?? "—"}</td>
-                      <td className="text-xs text-slate-600">{i.unidadOrganica ?? "—"}</td>
+                      <td className="text-xs text-slate-600">
+                        {i.cargo ?? "—"}
+                        {i.unidadOrganica && <span className="block text-slate-500">{i.unidadOrganica}</span>}
+                      </td>
                       <td className="min-w-40">
                         {ordenadas.length === 0 ? (
                           <span className="text-xs text-slate-400">Sin inscripciones activas</span>
                         ) : (
-                          <div className="flex flex-wrap gap-1">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="block w-full text-xs text-slate-600">
+                              {[...new Set(ordenadas.map((o) => o.anexo.sistema.nombre))].join(" · ")}
+                            </span>
                             {ordenadas.map((ins) => (
                               <Link
                                 key={ins.id}
@@ -176,6 +224,9 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
                             ))}
                           </div>
                         )}
+                      </td>
+                      <td className="whitespace-nowrap text-xs tabular-nums text-slate-600">
+                        {i.createdAt.toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric" })}
                       </td>
                     </tr>
                   );

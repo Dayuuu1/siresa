@@ -24,13 +24,12 @@ describe("Inscripción pública de integrantes", () => {
       celular: "+51 987 654 321",
       sistemaId: "2",
       anexoIds: ["2", "3"],
-      consentimiento: true,
     });
     expect(r.success).toBe(true);
     expect(r.data).toMatchObject({ dni: "45678912", nombres: "MARÍA ELENA", apellidos: "QUISPE MAMANI", celular: "987654321" });
   });
 
-  it("exige consentimiento, DNI de 8 dígitos, celular válido y al menos un anexo", () => {
+  it("exige DNI de 8 dígitos, celular válido y al menos un anexo", () => {
     const r = inscripcionPublicaSchema.safeParse({
       dni: "1234",
       nombres: "A",
@@ -38,11 +37,10 @@ describe("Inscripción pública de integrantes", () => {
       celular: "12345",
       sistemaId: "1",
       anexoIds: [],
-      consentimiento: false,
     });
     expect(r.success).toBe(false);
     const campos = r.error!.issues.map((i) => i.path[0]);
-    expect(campos).toEqual(expect.arrayContaining(["dni", "nombres", "apellidos", "celular", "anexoIds", "consentimiento"]));
+    expect(campos).toEqual(expect.arrayContaining(["dni", "nombres", "apellidos", "celular", "anexoIds"]));
   });
 
   it("registra al integrante y deja cada anexo elegido como PENDIENTE", async () => {

@@ -4,8 +4,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "SIRESA · GOREMAD",
-    template: "%s · SIRESA",
+    default: "Rendición de Cuentas y Transferencia · GOREMAD",
+    template: "%s · Rendición de Cuentas y Transferencia",
   },
   description:
     "Rendición de Cuentas y Transferencia – Sección I: Sistemas Administrativos. Gobierno Regional Madre de Dios.",

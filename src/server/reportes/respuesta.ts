@@ -10,9 +10,9 @@ const MIME = {
 
 export type Extension = keyof typeof MIME;
 
-/** Respuesta de descarga: SIRESA_<reporte>_<aaaa-mm-dd_hhmm>.<ext>, sin caché. */
+/** Respuesta de descarga: RCT_<reporte>_<aaaa-mm-dd_hhmm>.<ext>, sin caché. */
 export function responderArchivo(contenido: Buffer, reporte: string, ext: Extension): Response {
-  const nombre = `SIRESA_${reporte}_${sufijoArchivo()}.${ext}`;
+  const nombre = `RCT_${reporte}_${sufijoArchivo()}.${ext}`;
   return new Response(new Uint8Array(contenido), {
     status: 200,
     headers: {

@@ -18,7 +18,7 @@ Reemplaza el libro *«Consolidado anexos RCT por sistema administrativo GOREMAD.
 2. La persona registra DNI, nombres, apellidos, celular, correo, cargo, oficina, el sistema y uno o más anexos, y acepta el tratamiento de datos (Ley N° 29733).
 3. Cada anexo elegido queda **pendiente**. El administrador u operador del sistema lo **confirma**, **rechaza** (con motivo) o luego lo **retira**.
 4. Los cupos del Excel son **referenciales**: se muestran como «N de M», pero no bloquean la inscripción.
-5. El formulario se puede cerrar o programar con fecha de cierre. Tiene un límite de 5 envíos cada 10 min por IP y un campo trampa contra bots.
+5. El formulario se puede cerrar o programar con fecha de cierre. Tiene un límite de 100 envíos cada 10 min por IP y un campo trampa contra bots.
 
 ## Roles
 

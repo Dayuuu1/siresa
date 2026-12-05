@@ -56,7 +56,6 @@ export async function datosInscripcion(
     unidadOrganica: "SUB GERENCIA DE PRESUPUESTO",
     sistemaId: anexos[0].sistemaId,
     anexoIds: anexos.map((a) => a.id),
-    consentimiento: true,
     ...extra,
   };
 }

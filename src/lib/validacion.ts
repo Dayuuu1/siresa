@@ -147,8 +147,7 @@ export const inscripcionPublicaSchema = integranteSchema.extend({
   anexoIds: z
     .array(z.coerce.number().int().positive())
     .min(1, "Seleccione al menos un anexo.")
-    .max(10, "Demasiados anexos seleccionados."),
-  consentimiento: z.literal(true, { error: "Debe autorizar el tratamiento de sus datos personales." }),
+    .max(100, "Demasiados anexos seleccionados."),
 });
 export type InscripcionPublicaInput = z.output<typeof inscripcionPublicaSchema>;
 
