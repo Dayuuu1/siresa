@@ -32,12 +32,11 @@ function textoOpcion(s: SistemaFormulario) {
 }
 
 /**
- * Formulario público de inscripción.
- * - General: la persona elige el sistema y luego sus anexos.
- * - Enlace propio de un sistema (`sistemaFijo`): el sistema ya viene definido y solo se eligen anexos.
+ * Formulario público de inscripción de una unidad ejecutora (enlace propio de cada UE):
+ * la persona elige el sistema administrativo y luego los anexos que elaborará para esa UE.
  */
-export function FormularioInscripcion({ sistemas, sistemaFijo }: { sistemas: SistemaFormulario[]; sistemaFijo?: number }) {
-  const [sistemaId, setSistemaId] = useState<number | null>(sistemaFijo ?? null);
+export function FormularioInscripcion({ sistemas, unidadId }: { sistemas: SistemaFormulario[]; unidadId: number }) {
+  const [sistemaId, setSistemaId] = useState<number | null>(null);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [errorGeneral, setErrorGeneral] = useState<string>();
   const [exito, setExito] = useState<Exito | null>(null);
@@ -69,7 +68,7 @@ export function FormularioInscripcion({ sistemas, sistemaFijo }: { sistemas: Sis
 
   const nuevaInscripcion = () => {
     setExito(null);
-    setSistemaId(sistemaFijo ?? null);
+    setSistemaId(null);
     setClave((k) => k + 1);
   };
 
@@ -84,6 +83,7 @@ export function FormularioInscripcion({ sistemas, sistemaFijo }: { sistemas: Sis
         <label htmlFor="sitio_web">No completar este campo</label>
         <input id="sitio_web" name="sitio_web" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
       </div>
+      <input type="hidden" name="unidadId" value={unidadId} />
 
       {errorGeneral && (
         <div className="flex gap-3 rounded-xl border border-red-200 bg-red-50/70 p-4 text-sm text-red-800" role="alert">
@@ -96,22 +96,11 @@ export function FormularioInscripcion({ sistemas, sistemaFijo }: { sistemas: Sis
         <CamposIntegrante errores={errores} prefijo="pub" conOficina={false} />
       </Seccion>
 
-      <Seccion numero={2} titulo={sistemaFijo ? "¿En qué anexos desea participar?" : "¿Dónde desea participar?"}>
-        {sistemaFijo ? (
-          <>
-            <input type="hidden" name="sistemaId" value={sistemaFijo} />
-            {sistema && (
-              <p className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
-                Personas registradas en este sistema: {sistema.total}
-              </p>
-            )}
-          </>
-        ) : (
-          <SelectorSistema sistemas={sistemas} sistema={sistema} error={errores.sistemaId} onCambio={setSistemaId} />
-        )}
+      <Seccion numero={2} titulo="¿Dónde desea participar?">
+        <SelectorSistema sistemas={sistemas} sistema={sistema} error={errores.sistemaId} onCambio={setSistemaId} />
 
         {sistema && (
-          <fieldset key={sistema.id} className={cn(sistemaFijo ? "mt-4" : "mt-5")} aria-describedby="ayuda-anexos">
+          <fieldset key={sistema.id} className="mt-5" aria-describedby="ayuda-anexos">
             <legend className="text-sm font-medium text-slate-700">
               Anexo(s) en los que desea participar<span className="ml-0.5 text-primario">*</span>
             </legend>
@@ -269,7 +258,7 @@ function PanelExito({ exito, sistemas, onNueva }: { exito: Exito; sistemas: Sist
       </h2>
       {!generico && (
         <p className="mt-1 text-sm text-slate-600">
-          Sistema administrativo: <strong>{exito.sistema}</strong>
+          {exito.unidad} · <strong>{exito.sistema}</strong>
         </p>
       )}
 

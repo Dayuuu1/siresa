@@ -56,7 +56,8 @@ export async function inscribirManualAction(fd: FormData): Promise<Resultado<voi
     async (actor) => {
       const integrante = validar(integranteSchema, datosFormulario(fd));
       const anexoId = validar(idSchema, fd.get("anexoId"));
-      await inscribirManual(actor, { integrante, anexoId });
+      const unidadId = validar(idSchema, fd.get("unidadId"));
+      await inscribirManual(actor, { integrante, anexoId, unidadId });
     },
     { mensaje: "Integrante registrado y confirmado en el anexo." },
   );

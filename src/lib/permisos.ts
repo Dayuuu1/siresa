@@ -6,37 +6,38 @@ import type { RolUsuario } from "@prisma/client";
  *
  *  administrador → todo (incluye usuarios, catálogos, configuración y auditoría)
  *  operador      → ve todo; gestiona revisión de anexos, inscripciones y responsables
- *                  SOLO de los sistemas que tiene asignados (tabla user_sistema)
+ *                  SOLO en las unidades ejecutoras (user_unidad) y sistemas (user_sistema)
+ *                  que tiene asignados: puede modificar si la UE y el sistema son suyos
  *  consulta      → solo lectura y exportación
  */
-export type Actor = { id: number; rol: RolUsuario; sistemaIds: number[] };
-
-type ConSistema = { sistemaId: number };
+export type Actor = { id: number; rol: RolUsuario; sistemaIds: number[]; unidadIds: number[] };
+/** Ámbito de un dato: el sistema administrativo y la unidad ejecutora a la que pertenece. */
+export type Ambito = { sistemaId: number; unidadId: number };
 
 export const esAdmin = (a: Actor) => a.rol === "administrador";
 export const esOperador = (a: Actor) => a.rol === "operador";
 export const esConsulta = (a: Actor) => a.rol === "consulta";
 
-/** ¿Puede modificar datos del sistema (anexos, inscripciones, responsables)? */
-export function puedeGestionarSistema(a: Actor, sistemaId: number): boolean {
-  return esAdmin(a) || (esOperador(a) && a.sistemaIds.includes(sistemaId));
+/** ¿Puede modificar datos de ese sistema en esa unidad ejecutora (anexos, inscripciones, responsables)? */
+export function puedeGestionar(a: Actor, ambito: Ambito): boolean {
+  return esAdmin(a) || (esOperador(a) && a.unidadIds.includes(ambito.unidadId) && a.sistemaIds.includes(ambito.sistemaId));
 }
 
-/** Revisión de anexo: estado, profesional asignado, fecha y observaciones. */
-export const puedeRevisarAnexo = (a: Actor, anexo: ConSistema) => puedeGestionarSistema(a, anexo.sistemaId);
+/** Revisión de anexo en una UE: estado, profesional asignado, fecha y observaciones. */
+export const puedeRevisarAnexo = (a: Actor, ambito: Ambito) => puedeGestionar(a, ambito);
 
-/** Confirmar / rechazar / retirar inscripciones de un anexo. */
-export const puedeGestionarInscripcion = (a: Actor, anexo: ConSistema) => puedeGestionarSistema(a, anexo.sistemaId);
+/** Confirmar / rechazar / retirar inscripciones de un anexo en una UE. */
+export const puedeGestionarInscripcion = (a: Actor, ambito: Ambito) => puedeGestionar(a, ambito);
 
-/** Editar datos de un integrante: admin, o el operador si todas sus inscripciones activas son de sus sistemas. */
-export function puedeEditarIntegrante(a: Actor, sistemasDelIntegrante: number[]): boolean {
+/** Editar datos de un integrante: admin, o el operador si todas sus inscripciones activas están en su ámbito. */
+export function puedeEditarIntegrante(a: Actor, ambitosDelIntegrante: Ambito[]): boolean {
   if (esAdmin(a)) return true;
   if (!esOperador(a)) return false;
-  return sistemasDelIntegrante.every((id) => a.sistemaIds.includes(id));
+  return ambitosDelIntegrante.every((x) => puedeGestionar(a, x));
 }
 
 // ─── Responsables ante Contraloría ─────────────────────────────────────────────
-export const puedeGestionarResponsables = (a: Actor, s: ConSistema) => puedeGestionarSistema(a, s.sistemaId);
+export const puedeGestionarResponsables = (a: Actor, ambito: Ambito) => puedeGestionar(a, ambito);
 /** Solo el administrador elimina un registro creado por error (queda en auditoría). */
 export const puedeEliminarResponsable = (a: Actor) => esAdmin(a);
 export const puedeCrearPersona = (a: Actor) => esAdmin(a) || esOperador(a);
@@ -47,7 +48,6 @@ export const puedeAdministrar = (a: Actor) => esAdmin(a);
 export const puedeExportar = (_a: Actor) => true;
 /** Para mostrar u ocultar controles de edición en la UI. */
 export const puedeEditarAlgo = (a: Actor) => !esConsulta(a);
-
-/** Personas (responsables Contraloría): misma regla que integrantes, según sus sistemas vigentes. */
-export const puedeEditarPersona = (a: Actor, sistemasVigentes: number[]) => puedeEditarIntegrante(a, sistemasVigentes);
+/** Personas (responsables Contraloría): misma regla que integrantes, según sus asignaciones vigentes. */
+export const puedeEditarPersona = (a: Actor, ambitosVigentes: Ambito[]) => puedeEditarIntegrante(a, ambitosVigentes);
 export const puedeEliminarPersona = (a: Actor) => esAdmin(a);

@@ -14,8 +14,10 @@ export async function reiniciarBD() {
   await ejecutarSeeders(prisma);
 }
 
-export async function crearActor(rol: RolUsuario, codigosSistema: string[] = []): Promise<Actor> {
+/** Usuario de prueba. El operador gestiona los sistemas indicados en las UE indicadas (por defecto, la Sede Central). */
+export async function crearActor(rol: RolUsuario, codigosSistema: string[] = [], slugsUnidad: string[] = ["sede-central"]): Promise<Actor> {
   const sistemas = await prisma.sistemaAdministrativo.findMany({ where: { codigo: { in: codigosSistema } } });
+  const unidades = rol === "operador" ? await prisma.unidadEjecutora.findMany({ where: { slug: { in: slugsUnidad } } }) : [];
   const u = await prisma.user.create({
     data: {
       name: `Usuario ${rol}`,
@@ -23,13 +25,18 @@ export async function crearActor(rol: RolUsuario, codigosSistema: string[] = [])
       password: "x",
       rol,
       sistemas: { create: sistemas.map((s) => ({ sistemaId: s.id })) },
+      unidades: { create: unidades.map((x) => ({ unidadId: x.id })) },
     },
   });
-  return { id: u.id, rol, sistemaIds: sistemas.map((s) => s.id) };
+  return { id: u.id, rol, sistemaIds: sistemas.map((s) => s.id), unidadIds: unidades.map((x) => x.id) };
 }
 
 export async function anexo(numero: string) {
   return prisma.anexo.findUniqueOrThrow({ where: { numero } });
+}
+
+export async function unidad(slug = "sede-central") {
+  return prisma.unidadEjecutora.findUniqueOrThrow({ where: { slug } });
 }
 
 export async function sistema(codigo: string) {
@@ -40,12 +47,14 @@ export async function persona(codigo: string) {
   return prisma.persona.findUniqueOrThrow({ where: { codigoContraloria: codigo } });
 }
 
-/** Datos válidos del formulario público (ya validados por zod). */
+/** Datos válidos del formulario público de una UE (ya validados por zod). Por defecto, la Sede Central. */
 export async function datosInscripcion(
   numerosAnexo: string[],
   extra: Partial<InscripcionPublicaInput> = {},
+  slugUnidad = "sede-central",
 ): Promise<InscripcionPublicaInput> {
   const anexos = await prisma.anexo.findMany({ where: { numero: { in: numerosAnexo } } });
+  const ue = await unidad(slugUnidad);
   return {
     dni: "45678912",
     nombres: "MARIA ELENA",
@@ -54,6 +63,7 @@ export async function datosInscripcion(
     correo: "maria@example.com",
     cargo: "ESPECIALISTA",
     unidadOrganica: "SUB GERENCIA DE PRESUPUESTO",
+    unidadId: ue.id,
     sistemaId: anexos[0].sistemaId,
     anexoIds: anexos.map((a) => a.id),
     ...extra,

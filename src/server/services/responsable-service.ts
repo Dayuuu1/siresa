@@ -8,8 +8,8 @@ import { fechaDesdeISO, hoyISO, isoDesdeFecha } from "@/lib/fechas";
 import { puedeEliminarResponsable, puedeGestionarResponsables, type Actor } from "@/lib/permisos";
 
 /**
- * Responsables de cada sistema ante la plataforma de la Contraloría.
- *  - N responsables vigentes por sistema
+ * Responsables de cada sistema ante la plataforma de la Contraloría, en cada unidad ejecutora.
+ *  - N responsables vigentes por sistema y UE
  *  - máx. 1 principal vigente; al asignar otro se pide: dar de baja al anterior o pasarlo a alterno
  *  - no se duplica a la misma persona vigente en el mismo sistema
  *  - no se elimina: se da de baja (solo el administrador elimina registros erróneos)
@@ -18,6 +18,7 @@ import { puedeEliminarResponsable, puedeGestionarResponsables, type Actor } from
 export type ResolucionPrincipal = "baja" | "alterno";
 
 export type AsignarResponsableInput = {
+  unidadId: number;
   sistemaId: number;
   personaId: number;
   rol: RolAsignacion;
@@ -31,17 +32,25 @@ export type AsignarResponsableInput = {
 const SUBJECT = "Responsable";
 type PersonaNombre = Parameters<typeof nombreContraloria>[0];
 
-async function cargarSistema(sistemaId: number) {
-  const sistema = await prisma.sistemaAdministrativo.findUnique({ where: { id: sistemaId } });
+async function cargarAmbito(sistemaId: number, unidadId: number) {
+  const [sistema, unidad] = await Promise.all([
+    prisma.sistemaAdministrativo.findUnique({ where: { id: sistemaId } }),
+    prisma.unidadEjecutora.findUnique({ where: { id: unidadId } }),
+  ]);
   if (!sistema) throw new ErrorNoEncontrado("El sistema administrativo no existe.");
-  return sistema;
+  if (!unidad) throw new ErrorNoEncontrado("La unidad ejecutora no existe.");
+  return { sistema, unidad };
 }
 
 async function cargarResponsable(id: number) {
-  const r = await prisma.responsable.findUnique({ where: { id }, include: { persona: true, sistema: true } });
+  const r = await prisma.responsable.findUnique({ where: { id }, include: { persona: true, sistema: true, unidad: true } });
   if (!r) throw new ErrorNoEncontrado("La asignación no existe.");
   return r;
 }
+
+/** «05. Tesorería – Salud» para la auditoría */
+const etiquetaAmbito = (sistema: { numero: number; nombre: string }, unidad: { nombreCorto: string }) =>
+  `${etiquetaSistema(sistema)} – ${unidad.nombreCorto}`;
 
 function principalExistenteError(principal: { id: number; persona: PersonaNombre }) {
   return new ErrorNegocio(
@@ -108,18 +117,18 @@ const ERROR_CONCURRENCIA = () =>
 
 // ─── Asignar ───────────────────────────────────────────────────────────────────
 export async function asignarResponsable(actor: Actor, input: AsignarResponsableInput) {
-  const sistema = await cargarSistema(input.sistemaId);
-  if (!puedeGestionarResponsables(actor, { sistemaId: sistema.id })) throw new ErrorPermiso();
+  const { sistema, unidad } = await cargarAmbito(input.sistemaId, input.unidadId);
+  if (!puedeGestionarResponsables(actor, { sistemaId: sistema.id, unidadId: unidad.id })) throw new ErrorPermiso();
 
   const persona = await prisma.persona.findFirst({ where: { id: input.personaId, deletedAt: null } });
   if (!persona) throw new ErrorNoEncontrado("La persona no existe.");
   if (!persona.activo) throw new ErrorNegocio("La persona está inactiva. Actívela antes de asignarla.", "PERSONA_INACTIVA");
 
   const duplicada = await prisma.responsable.findFirst({
-    where: { sistemaId: sistema.id, personaId: persona.id, fechaFin: null },
+    where: { unidadId: unidad.id, sistemaId: sistema.id, personaId: persona.id, fechaFin: null },
   });
   if (duplicada) {
-    throw new ErrorNegocio(`${nombreContraloria(persona)} ya es responsable vigente de este sistema.`, "DUPLICADO");
+    throw new ErrorNegocio(`${nombreContraloria(persona)} ya es responsable vigente de este sistema en ${unidad.nombreCorto}.`, "DUPLICADO");
   }
   if (input.fechaInicio > hoyISO()) {
     throw new ErrorNegocio("La fecha de inicio no puede ser posterior a hoy.", "FECHA_INVALIDA");
@@ -128,7 +137,7 @@ export async function asignarResponsable(actor: Actor, input: AsignarResponsable
   const principalActual =
     input.rol === "principal"
       ? await prisma.responsable.findFirst({
-          where: { sistemaId: sistema.id, rol: "principal", fechaFin: null },
+          where: { unidadId: unidad.id, sistemaId: sistema.id, rol: "principal", fechaFin: null },
           include: { persona: true },
         })
       : null;
@@ -136,7 +145,7 @@ export async function asignarResponsable(actor: Actor, input: AsignarResponsable
   if (principalActual && input.resolucionPrincipal === "baja") motivoValido(input.motivoBajaPrincipal);
 
   const rutaArchivo = input.archivo ? await guardarPdfDesignacion(input.archivo) : null;
-  const etiqueta = etiquetaSistema(sistema);
+  const etiqueta = etiquetaAmbito(sistema, unidad);
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -153,6 +162,7 @@ export async function asignarResponsable(actor: Actor, input: AsignarResponsable
       }
       const nuevo = await tx.responsable.create({
         data: {
+          unidadId: unidad.id,
           sistemaId: sistema.id,
           personaId: persona.id,
           rol: input.rol,
@@ -170,6 +180,7 @@ export async function asignarResponsable(actor: Actor, input: AsignarResponsable
         description: `Asignó a ${nombreContraloria(persona)} como ${ETIQUETA_ROL_ASIGNACION[input.rol].toLowerCase()} en ${etiqueta}`,
         properties: {
           attributes: {
+            unidadId: unidad.id,
             sistemaId: sistema.id,
             personaId: persona.id,
             rol: input.rol,
@@ -201,13 +212,13 @@ export async function cambiarRol(
   const principalActual =
     input.rol === "principal"
       ? await prisma.responsable.findFirst({
-          where: { sistemaId: r.sistemaId, rol: "principal", fechaFin: null, id: { not: r.id } },
+          where: { unidadId: r.unidadId, sistemaId: r.sistemaId, rol: "principal", fechaFin: null, id: { not: r.id } },
           include: { persona: true },
         })
       : null;
   if (principalActual && !input.resolucionPrincipal) throw principalExistenteError(principalActual);
 
-  const etiqueta = etiquetaSistema(r.sistema);
+  const etiqueta = etiquetaAmbito(r.sistema, r.unidad);
   try {
     return await prisma.$transaction(async (tx) => {
       if (principalActual && input.resolucionPrincipal) {
@@ -263,7 +274,7 @@ export async function darDeBaja(actor: Actor, input: { responsableId: number; fe
       subjectType: SUBJECT,
       subjectId: r.id,
       causerId: actor.id,
-      description: `Dio de baja a ${nombreContraloria(r.persona)} (${ETIQUETA_ROL_ASIGNACION[r.rol].toLowerCase()}) en ${etiquetaSistema(r.sistema)}`,
+      description: `Dio de baja a ${nombreContraloria(r.persona)} (${ETIQUETA_ROL_ASIGNACION[r.rol].toLowerCase()}) en ${etiquetaAmbito(r.sistema, r.unidad)}`,
       properties: { attributes: { fechaFin: input.fechaFin, motivoBaja: motivo } },
     });
     return actualizado;
@@ -291,7 +302,7 @@ export async function actualizarDesignacion(
         subjectType: SUBJECT,
         subjectId: r.id,
         causerId: actor.id,
-        description: `Actualizó el documento de designación de ${nombreContraloria(r.persona)} en ${etiquetaSistema(r.sistema)}`,
+        description: `Actualizó el documento de designación de ${nombreContraloria(r.persona)} en ${etiquetaAmbito(r.sistema, r.unidad)}`,
         properties: {
           old: { documentoDesignacion: r.documentoDesignacion, archivoDesignacion: r.archivoDesignacion },
           attributes: { documentoDesignacion: input.documentoDesignacion, archivoDesignacion: archivoFinal },
@@ -318,9 +329,10 @@ export async function eliminarResponsable(actor: Actor, responsableId: number) {
       subjectType: SUBJECT,
       subjectId: r.id,
       causerId: actor.id,
-      description: `Eliminó (registro erróneo) la asignación de ${nombreContraloria(r.persona)} en ${etiquetaSistema(r.sistema)}`,
+      description: `Eliminó (registro erróneo) la asignación de ${nombreContraloria(r.persona)} en ${etiquetaAmbito(r.sistema, r.unidad)}`,
       properties: {
         old: {
+          unidadId: r.unidadId,
           sistemaId: r.sistemaId,
           personaId: r.personaId,
           rol: r.rol,

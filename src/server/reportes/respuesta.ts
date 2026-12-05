@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getUsuarioActual, type UsuarioSesion } from "@/lib/auth/usuario";
 import { sufijoArchivo } from "@/lib/fechas";
 import { puedeExportar } from "@/lib/permisos";
+import { unidadActual, unidadesActivas } from "@/lib/unidad";
 
 const MIME = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -41,6 +42,13 @@ export async function manejarReporte(
     console.error("[reportes]", e);
     return NextResponse.json({ error: "No se pudo generar el reporte." }, { status: 500 });
   }
+}
+
+/** UE del reporte: ?ue=<id> si es válida; si no, la UE de trabajo del usuario. */
+export async function unidadDeReporte(url: URL, usuario: UsuarioSesion) {
+  const id = Number(url.searchParams.get("ue"));
+  const lista = await unidadesActivas();
+  return lista.find((u) => u.id === id) ?? (await unidadActual(usuario));
 }
 
 /** ?clave=1|true|si */

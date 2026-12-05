@@ -6,7 +6,7 @@ import { requireUsuario } from "@/lib/auth/usuario";
 import { etiquetaSistema, nombreCompleto } from "@/lib/dominio";
 import { formatFechaHora } from "@/lib/fechas";
 import { esAdmin, puedeEditarIntegrante, puedeGestionarInscripcion } from "@/lib/permisos";
-import { sistemasDeIntegrante } from "@/server/services/integrante-service";
+import { ambitosDeIntegrante } from "@/server/services/integrante-service";
 import { BadgeEstadoInscripcion, EncabezadoPagina, Tarjeta, TituloTarjeta, Vacio } from "@/components/ui/basicos";
 import { AccionesInscripcion } from "@/components/inscripciones/acciones-inscripcion";
 import { diferenciasDatos } from "@/components/inscripciones/diferencias";
@@ -22,6 +22,7 @@ async function cargar(idTexto: string) {
         orderBy: [{ anexo: { orden: "asc" } }],
         include: {
           anexo: { include: { sistema: { select: { numero: true, nombre: true } } } },
+          unidad: { select: { nombreCorto: true } },
           revisadoPor: { select: { name: true } },
         },
       },
@@ -39,7 +40,7 @@ export default async function IntegrantePage({ params }: PageProps<"/integrantes
   const integrante = await cargar((await params).id);
   if (!integrante) notFound();
 
-  const puedeEditar = puedeEditarIntegrante(usuario, await sistemasDeIntegrante(integrante.id));
+  const puedeEditar = puedeEditarIntegrante(usuario, await ambitosDeIntegrante(integrante.id));
   const datos = {
     id: integrante.id,
     dni: integrante.dni,
@@ -121,7 +122,9 @@ export default async function IntegrantePage({ params }: PageProps<"/integrantes
                             <Link href={`/anexos/${ins.anexo.id}`} className="text-sm font-medium text-slate-900 hover:text-primario md:text-xs">
                               {ins.anexo.numero} · {ins.anexo.titulo}
                             </Link>
-                            <div className="text-slate-500">{etiquetaSistema(ins.anexo.sistema)}</div>
+                            <div className="text-slate-500">
+                              <span className="font-medium text-slate-600">{ins.unidad.nombreCorto}</span> · {etiquetaSistema(ins.anexo.sistema)}
+                            </div>
                           </div>
                         </td>
                         <td data-label="Estado" className="text-xs">
@@ -161,7 +164,7 @@ export default async function IntegrantePage({ params }: PageProps<"/integrantes
                         </td>
                         <td className="celda-acciones columna-acciones">
                           <div className="flex justify-end">
-                            {puedeGestionarInscripcion(usuario, ins.anexo) ? (
+                            {puedeGestionarInscripcion(usuario, { sistemaId: ins.anexo.sistemaId, unidadId: ins.unidadId }) ? (
                               <AccionesInscripcion
                                 id={ins.id}
                                 estado={ins.estado}

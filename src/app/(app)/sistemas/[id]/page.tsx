@@ -7,6 +7,8 @@ import { etiquetaSistema, formatPorcentaje, nombreContraloria, porcentajeRevisad
 import { formatFecha } from "@/lib/fechas";
 import { esAdmin, puedeGestionarResponsables } from "@/lib/permisos";
 import { origenPublico } from "@/lib/url";
+import { unidadActual } from "@/lib/unidad";
+import { estadoDe, revisionesDeUnidad } from "@/server/services/anexo-service";
 import { BadgeEstadoRevision, BarraProgreso, Chip, cn, EncabezadoPagina, Tarjeta, TituloTarjeta } from "@/components/ui/basicos";
 import { CopiarEnlace } from "@/components/ui/copiar-enlace";
 import { IconoSistema } from "@/components/ui/icono-sistema";
@@ -23,21 +25,32 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
 
+  const unidad = await unidadActual(usuario);
   const sistema = await prisma.sistemaAdministrativo.findUnique({
     where: { id },
     include: {
       anexos: {
         orderBy: { orden: "asc" },
-        include: { inscripciones: { where: { estado: { in: ["confirmado", "pendiente"] } }, select: { estado: true } } },
+        include: {
+          inscripciones: { where: { unidadId: unidad.id, estado: { in: ["confirmado", "pendiente"] } }, select: { estado: true } },
+        },
       },
-      responsables: { include: { persona: true }, orderBy: [{ fechaFin: { sort: "desc", nulls: "first" } }, { fechaInicio: "desc" }] },
+      responsables: {
+        where: { unidadId: unidad.id },
+        include: { persona: true },
+        orderBy: [{ fechaFin: { sort: "desc", nulls: "first" } }, { fechaInicio: "desc" }],
+      },
     },
   });
   if (!sistema) notFound();
-  const enlaceInscripcion = `${await origenPublico()}${rutaInscripcion(sistema.slug)}`;
+  const revisiones = await revisionesDeUnidad(unidad.id, sistema.anexos.map((a) => a.id));
+  const enlaceInscripcion = `${await origenPublico()}${rutaInscripcion(unidad.slug)}`;
 
   const conteo = { conforme: 0, no_aplica: 0 };
-  for (const a of sistema.anexos) if (a.estadoRevision === "conforme" || a.estadoRevision === "no_aplica") conteo[a.estadoRevision]++;
+  for (const a of sistema.anexos) {
+    const e = estadoDe(revisiones, a.id);
+    if (e === "conforme" || e === "no_aplica") conteo[e]++;
+  }
   const porcentaje = porcentajeRevisado(conteo, sistema.anexos.length);
 
   const filas: FilaResponsable[] = sistema.responsables.map((r) => ({
@@ -75,7 +88,7 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
             {!sistema.activo && <Chip tono="inactivo">Inactivo</Chip>}
           </span>
         }
-        subtitulo={`${sistema.denominacion} · ${sistema.anexos.length} ${sistema.anexos.length === 1 ? "anexo" : "anexos"} · ${formatPorcentaje(porcentaje)} revisado`}
+        subtitulo={`${unidad.nombre} · ${sistema.anexos.length} ${sistema.anexos.length === 1 ? "anexo" : "anexos"} · ${formatPorcentaje(porcentaje)} revisado`}
       />
 
       <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
@@ -101,12 +114,14 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
               </dd>
             </div>
             <div className="sm:col-span-2 xl:col-span-1">
-              <dt className="text-xs text-slate-500">Enlace de inscripción del sistema</dt>
+              <dt className="text-xs text-slate-500">Enlace de inscripción de {unidad.nombreCorto}</dt>
               <dd className="mt-1.5">
                 {sistema.activo ? (
                   <>
-                    <CopiarEnlace enlace={enlaceInscripcion} etiqueta={`Enlace de inscripción de ${sistema.nombre}`} compacto />
-                    <p className="mt-1 text-xs text-slate-500">Compártalo con el equipo del sistema: solo muestra estos anexos.</p>
+                    <CopiarEnlace enlace={enlaceInscripcion} etiqueta={`Enlace de inscripción de ${unidad.nombreCorto}`} compacto />
+                    <p className="mt-1 text-xs text-slate-500">
+                      Compártalo con el personal de la unidad ejecutora: muestra los anexos de sus sistemas.
+                    </p>
                   </>
                 ) : (
                   <span className="text-slate-500">Sistema inactivo: no recibe inscripciones.</span>
@@ -126,8 +141,10 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
         <div className="min-w-0 xl:col-span-2">
           <ResponsablesSistema
             sistemaId={sistema.id}
+            unidadId={unidad.id}
+            unidadNombre={unidad.nombreCorto}
             filas={filas}
-            puedeGestionar={puedeGestionarResponsables(usuario, { sistemaId: sistema.id })}
+            puedeGestionar={puedeGestionarResponsables(usuario, { sistemaId: sistema.id, unidadId: unidad.id })}
             puedeEliminar={esAdmin(usuario)}
           />
         </div>
@@ -170,11 +187,11 @@ export default async function SistemaPage({ params }: PageProps<"/sistemas/[id]"
                     </td>
                     <td data-label="Estado">
                       <span>
-                        <BadgeEstadoRevision estado={a.estadoRevision} />
+                        <BadgeEstadoRevision estado={estadoDe(revisiones, a.id)} />
                       </span>
                     </td>
-                    <td data-label="Profesional" className={cn("text-slate-700", !a.profesionalAsignado && "ocultar-movil")}>
-                      {a.profesionalAsignado ?? "—"}
+                    <td data-label="Profesional" className={cn("text-slate-700", !revisiones.get(a.id)?.profesionalAsignado && "ocultar-movil")}>
+                      {revisiones.get(a.id)?.profesionalAsignado ?? "—"}
                     </td>
                     <td data-label="Integrantes / cupos" className="text-right tabular-nums">
                       <span>

@@ -36,23 +36,36 @@ export const RCT = rct as {
   }[];
 };
 
-/**
- * Código, ícono (Heroicons) y enlace de inscripción (/inscripcion/{slug}) por número de sistema.
- * Deben coincidir con la migración 20261205120000_enlaces_por_sistema.
- */
-export const CODIGO_E_ICONO: Record<number, { codigo: string; icono: string; slug: string }> = {
-  1: { codigo: "SA-PLA", icono: "clipboard-document-list", slug: "planeamiento" },
-  2: { codigo: "SA-PRE", icono: "calculator", slug: "presupuesto" },
-  3: { codigo: "SA-INV", icono: "presentation-chart-line", slug: "inversiones" },
-  4: { codigo: "SA-CON", icono: "briefcase", slug: "contabilidad" },
-  5: { codigo: "SA-TES", icono: "banknotes", slug: "tesoreria" },
-  6: { codigo: "SA-END", icono: "credit-card", slug: "endeudamiento" },
-  7: { codigo: "SA-ABA", icono: "truck", slug: "abastecimiento" },
-  8: { codigo: "SA-RRH", icono: "user-group", slug: "recursos-humanos" },
-  9: { codigo: "SA-CTR", icono: "check-circle", slug: "control" },
-  10: { codigo: "SA-MOD", icono: "building-office-2", slug: "modernizacion" },
-  11: { codigo: "SA-DJE", icono: "scale", slug: "defensa-juridica" },
+/** Código e ícono (Heroicons) por número de sistema. */
+export const CODIGO_E_ICONO: Record<number, { codigo: string; icono: string }> = {
+  1: { codigo: "SA-PLA", icono: "clipboard-document-list" },
+  2: { codigo: "SA-PRE", icono: "calculator" },
+  3: { codigo: "SA-INV", icono: "presentation-chart-line" },
+  4: { codigo: "SA-CON", icono: "briefcase" },
+  5: { codigo: "SA-TES", icono: "banknotes" },
+  6: { codigo: "SA-END", icono: "credit-card" },
+  7: { codigo: "SA-ABA", icono: "truck" },
+  8: { codigo: "SA-RRH", icono: "user-group" },
+  9: { codigo: "SA-CTR", icono: "check-circle" },
+  10: { codigo: "SA-MOD", icono: "building-office-2" },
+  11: { codigo: "SA-DJE", icono: "scale" },
 };
+
+/**
+ * Unidades ejecutoras del pliego (carpeta de formatos por UE), con los datos del bloque
+ * «B. Datos de unidad ejecutora». Deben coincidir con la migración 20261205200000_unidades_ejecutoras.
+ * Los datos actuales del sistema corresponden a la primera (Sede Central).
+ */
+export const UNIDADES = [
+  { orden: 1, codigo: null, nombre: "GOBIERNO REGIONAL MADRE DE DIOS", nombreCorto: "Sede Central", slug: "sede-central", titular: "LISETT SHARON REVOLLAR CACERES", cargoTitular: "Gobernadora Regional" },
+  { orden: 2, codigo: null, nombre: "DIRECCIÓN REGIONAL AGRARIA DE MADRE DE DIOS", nombreCorto: "Agraria", slug: "agraria", titular: "PERCY ROJAS VILLALOBOS", cargoTitular: "Director Regional" },
+  { orden: 3, codigo: "877", nombre: "DIRECCIÓN REGIONAL DE TRANSPORTES Y COMUNICACIONES - MADRE DE DIOS", nombreCorto: "Transportes y Comunicaciones", slug: "transportes", titular: "WILLIAM IKEDA TAMAYO", cargoTitular: "Director Regional" },
+  { orden: 4, codigo: null, nombre: "DIRECCIÓN REGIONAL DE EDUCACIÓN MADRE DE DIOS", nombreCorto: "Educación", slug: "educacion", titular: "LIZ ROXANA LOPEZ MORALES", cargoTitular: "Directora Regional" },
+  { orden: 5, codigo: "879", nombre: "DIRECCIÓN REGIONAL DE SALUD MADRE DE DIOS", nombreCorto: "Salud", slug: "salud", titular: "BENEDICTA EMPERATRIZ MORALES VALDIVIA", cargoTitular: "Directora Regional de Salud" },
+  { orden: 6, codigo: null, nombre: "HOSPITAL DE APOYO DEPARTAMENTAL SANTA ROSA PUERTO MALDONADO", nombreCorto: "Hospital Santa Rosa", slug: "hospital-santa-rosa", titular: "ANA CECILIA CHAVEZ SANDOVAL", cargoTitular: "Directora Ejecutiva" },
+  { orden: 7, codigo: null, nombre: "PROYECTO ESPECIAL MADRE DE DIOS (INADE)", nombreCorto: "Proyecto Especial Madre de Dios", slug: "proyecto-especial", titular: "WILHEN VALDERRAMA LOVON", cargoTitular: "Gerente General" },
+  { orden: 8, codigo: "1392", nombre: "GOB. REG. MADRE DE DIOS - SUB REGIÓN MANU", nombreCorto: "Sub Región Manu", slug: "sub-region-manu", titular: "ROMMEL DAVID MORI QUISPE", cargoTitular: "Gerente Sub Regional (e)" },
+];
 
 /**
  * «Consolidado anexos RCT por sistema administrativo GOREMAD V.2.xlsx» solo incluye los

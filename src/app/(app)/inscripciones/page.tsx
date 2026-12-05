@@ -7,6 +7,7 @@ import { requireUsuario } from "@/lib/auth/usuario";
 import { leerPaginacion, param } from "@/lib/acciones";
 import { ESTADOS_INSCRIPCION, ETIQUETA_ESTADO_INSCRIPCION, etiquetaSistema } from "@/lib/dominio";
 import { esOperador, puedeGestionarInscripcion } from "@/lib/permisos";
+import { unidadesActivas } from "@/lib/unidad";
 import { clsBoton, cn, EncabezadoPagina, EnlaceBoton, Tarjeta, Vacio } from "@/components/ui/basicos";
 import { FiltrosPlegables } from "@/components/ui/filtros";
 import { Paginacion } from "@/components/ui/paginacion";
@@ -23,9 +24,10 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
   const estadoParam = param(sp, "estado") || "pendiente";
   const estado = (ESTADOS_INSCRIPCION as readonly string[]).includes(estadoParam) ? (estadoParam as EstadoInscripcion) : null;
   const sistemaId = Number(param(sp, "sistema")) || null;
+  const unidadFiltro = Number(param(sp, "ue")) || null;
   const anexoId = Number(param(sp, "anexo")) || null;
   const q = param(sp, "q").slice(0, 80);
-  // El operador ve por defecto solo sus sistemas (mismo criterio que el contador del menú).
+  // El operador ve por defecto solo sus UE y sistemas (mismo criterio que el contador del menú).
   const soloMios = esOperador(usuario) && param(sp, "ambito") !== "todos";
 
   const palabras = q.split(/\s+/).filter(Boolean).slice(0, 5);
@@ -37,8 +39,16 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
         : -1
       : { in: usuario.sistemaIds }
     : (sistemaId ?? undefined);
+  const filtroUnidad: Prisma.IntFilter | number | undefined = soloMios
+    ? unidadFiltro
+      ? usuario.unidadIds.includes(unidadFiltro)
+        ? unidadFiltro
+        : -1
+      : { in: usuario.unidadIds }
+    : (unidadFiltro ?? undefined);
   const where: Prisma.InscripcionWhereInput = {
     ...(estado ? { estado } : {}),
+    ...(filtroUnidad !== undefined ? { unidadId: filtroUnidad } : {}),
     ...(anexoId ? { anexoId } : {}),
     ...(filtroSistema !== undefined ? { anexo: { sistemaId: filtroSistema } } : {}),
     ...(palabras.length
@@ -56,7 +66,7 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
       : {}),
   };
 
-  const [total, filas, sistemas] = await Promise.all([
+  const [total, filas, sistemas, unidades] = await Promise.all([
     prisma.inscripcion.count({ where }),
     prisma.inscripcion.findMany({
       where,
@@ -67,6 +77,7 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
       include: {
         integrante: true,
         anexo: { include: { sistema: { select: { numero: true, nombre: true } } } },
+        unidad: { select: { nombreCorto: true } },
         revisadoPor: { select: { name: true } },
       },
     }),
@@ -74,6 +85,7 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
       orderBy: { numero: "asc" },
       include: { anexos: { orderBy: { orden: "asc" }, select: { id: true, numero: true, titulo: true } } },
     }),
+    unidadesActivas(),
   ]);
 
   const datos: FilaInscripcion[] = filas.map((f) => ({
@@ -84,7 +96,7 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
     motivo: f.motivo,
     revisadoPor: f.revisadoPor?.name ?? null,
     revisadoEn: f.revisadoEn,
-    puedeGestionar: puedeGestionarInscripcion(usuario, f.anexo),
+    puedeGestionar: puedeGestionarInscripcion(usuario, { sistemaId: f.anexo.sistemaId, unidadId: f.unidadId }),
     integrante: {
       id: f.integrante.id,
       dni: f.integrante.dni,
@@ -97,16 +109,17 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
     },
     anexo: { id: f.anexo.id, numero: f.anexo.numero, titulo: f.anexo.titulo },
     sistema: etiquetaSistema(f.anexo.sistema),
+    unidad: f.unidad.nombreCorto,
     diferencias: diferenciasDatos(f.datosEnviados, f.integrante),
   }));
 
-  const hayFiltros = estadoParam !== "pendiente" || sistemaId || anexoId || q;
+  const hayFiltros = estadoParam !== "pendiente" || unidadFiltro || sistemaId || anexoId || q;
 
   return (
     <>
       <EncabezadoPagina
         titulo="Inscripciones"
-        subtitulo="Solicitudes recibidas por el formulario público y registros de la comisión. Confirme o rechace cada inscripción."
+        subtitulo="Solicitudes recibidas por los enlaces de cada unidad ejecutora y registros de la comisión. Confirme o rechace cada inscripción."
         acciones={
           <EnlaceBoton href="/inscripcion" variante="secundario" target="_blank" rel="noopener">
             Abrir formulario público
@@ -116,7 +129,7 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
 
       <Tarjeta className="mb-4 p-3 sm:p-4">
         <FiltrosPlegables activos={Boolean(hayFiltros)}>
-        <form method="get" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
+        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
           <input type="hidden" name="porPagina" value={porPagina} />
           {esOperador(usuario) && <input type="hidden" name="ambito" value={soloMios ? "" : "todos"} />}
           <label className="text-sm">
@@ -128,6 +141,17 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
                 </option>
               ))}
               <option value="todos">Todos</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Unidad ejecutora</span>
+            <select name="ue" defaultValue={unidadFiltro ?? ""} className="campo">
+              <option value="">Todas</option>
+              {unidades.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nombreCorto}
+                </option>
+              ))}
             </select>
           </label>
           <label className="text-sm">
@@ -174,7 +198,9 @@ export default async function InscripcionesPage({ searchParams }: PageProps<"/in
         </FiltrosPlegables>
         {esOperador(usuario) && (
           <p className="mt-3 text-xs text-slate-500">
-            {soloMios ? "Mostrando solo los sistemas que usted gestiona. " : "Mostrando todos los sistemas (solo puede gestionar los suyos). "}
+            {soloMios
+              ? "Mostrando solo las unidades ejecutoras y sistemas que usted gestiona. "
+              : "Mostrando todas las unidades ejecutoras y sistemas (solo puede gestionar los suyos). "}
             <Link
               href={`/inscripciones?ambito=${soloMios ? "todos" : ""}&estado=${estado ?? "todos"}`}
               className="font-medium text-primario hover:underline"

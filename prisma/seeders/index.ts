@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import type { EstadoRevision } from "@prisma/client";
 import type { Db } from "../../src/lib/prisma";
 import { fechaDesdeISO, hoyISO } from "../../src/lib/fechas";
-import { ADMIN_EMAIL, CODIGO_E_ICONO, PERSONAS, RCT, RESPONSABLES, SISTEMAS_CONSOLIDADO_V2 } from "./datos";
+import { ADMIN_EMAIL, CODIGO_E_ICONO, PERSONAS, RCT, RESPONSABLES, SISTEMAS_CONSOLIDADO_V2, UNIDADES } from "./datos";
 
 export type OpcionesSeed = {
   adminPassword?: string;
@@ -24,7 +24,7 @@ export async function ejecutarSeeders(db: Db, opciones: OpcionesSeed = {}) {
 
   // Sistemas administrativos (hoja «Resumen»)
   for (const s of RCT.sistemas) {
-    const { codigo, icono, slug } = CODIGO_E_ICONO[s.numero];
+    const { codigo, icono } = CODIGO_E_ICONO[s.numero];
     await db.sistemaAdministrativo.upsert({
       where: { numero: s.numero },
       update: {},
@@ -32,7 +32,6 @@ export async function ejecutarSeeders(db: Db, opciones: OpcionesSeed = {}) {
         numero: s.numero,
         codigo,
         icono,
-        slug,
         nombre: s.nombre,
         denominacion: s.denominacion,
         enteRector: s.enteRector,
@@ -46,11 +45,18 @@ export async function ejecutarSeeders(db: Db, opciones: OpcionesSeed = {}) {
   const sistemas = await db.sistemaAdministrativo.findMany();
   log(`Sistemas administrativos: ${sistemas.length} (${sistemas.filter((s) => s.activo).length} activos en el consolidado V.2)`);
 
+  // Unidades ejecutoras (cada una elabora sus anexos de los 7 sistemas)
+  for (const u of UNIDADES) {
+    await db.unidadEjecutora.upsert({ where: { slug: u.slug }, update: {}, create: { ...u, activo: true } });
+  }
+  const sedeCentral = await db.unidadEjecutora.findUniqueOrThrow({ where: { slug: UNIDADES[0].slug } });
+  log(`Unidades ejecutoras: ${await db.unidadEjecutora.count()}`);
+
   // Anexos (hoja «Consolidado») + cupos (hoja «Registro de integrantes»)
   for (const a of RCT.anexos) {
     const sistema = sistemas.find((s) => s.numero === a.sistemaNumero);
     if (!sistema) throw new Error(`Anexo ${a.numero}: no existe el sistema ${a.sistemaNumero}`);
-    await db.anexo.upsert({
+    const anexo = await db.anexo.upsert({
       where: { numero: a.numero },
       update: {},
       create: {
@@ -66,11 +72,23 @@ export async function ejecutarSeeders(db: Db, opciones: OpcionesSeed = {}) {
         unidadesAportan: a.unidadesAportan || null,
         criterioAsignacion: a.criterio || null,
         cuposReferencia: Math.max(1, a.cupos),
-        estadoRevision: ESTADO_DESDE_EXCEL[a.estado] ?? "pendiente",
-        profesionalAsignado: a.profesional || null,
-        observaciones: a.observaciones || null,
       },
     });
+    // Avance de revisión del Excel (corresponde a la Sede Central); «Pendiente» no necesita registro
+    const estado = ESTADO_DESDE_EXCEL[a.estado] ?? "pendiente";
+    if (estado !== "pendiente" || a.profesional || a.observaciones) {
+      await db.revisionAnexo.upsert({
+        where: { unidadId_anexoId: { unidadId: sedeCentral.id, anexoId: anexo.id } },
+        update: {},
+        create: {
+          unidadId: sedeCentral.id,
+          anexoId: anexo.id,
+          estadoRevision: estado,
+          profesionalAsignado: a.profesional || null,
+          observaciones: a.observaciones || null,
+        },
+      });
+    }
   }
   const anexos = await db.anexo.aggregate({ _count: true, _sum: { cuposReferencia: true } });
   log(`Anexos: ${anexos._count} (cupos referenciales: ${anexos._sum.cuposReferencia})`);
@@ -102,14 +120,13 @@ export async function ejecutarSeeders(db: Db, opciones: OpcionesSeed = {}) {
     const sistema = sistemas.find((s) => s.codigo === codigoSistema);
     const persona = await db.persona.findUnique({ where: { codigoContraloria: codigoPersona } });
     if (!sistema || !persona) throw new Error(`Datos inconsistentes: ${codigoSistema} / ${codigoPersona}`);
-    const yaAsignado = await db.responsable.findFirst({ where: { sistemaId: sistema.id, personaId: persona.id, fechaFin: null } });
+    const ambito = { unidadId: sedeCentral.id, sistemaId: sistema.id };
+    const yaAsignado = await db.responsable.findFirst({ where: { ...ambito, personaId: persona.id, fechaFin: null } });
     const otroPrincipal =
-      rol === "principal"
-        ? await db.responsable.findFirst({ where: { sistemaId: sistema.id, rol: "principal", fechaFin: null } })
-        : null;
+      rol === "principal" ? await db.responsable.findFirst({ where: { ...ambito, rol: "principal", fechaFin: null } }) : null;
     if (yaAsignado || otroPrincipal) continue;
     await db.responsable.create({
-      data: { sistemaId: sistema.id, personaId: persona.id, rol, fechaInicio: hoy, registradoPorId: admin.id },
+      data: { ...ambito, personaId: persona.id, rol, fechaInicio: hoy, registradoPorId: admin.id },
     });
   }
   log(`Responsables Contraloría: ${await db.persona.count()} personas, ${await db.responsable.count({ where: { fechaFin: null } })} asignaciones vigentes`);

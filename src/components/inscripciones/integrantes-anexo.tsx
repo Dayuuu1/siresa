@@ -24,7 +24,7 @@ export function IntegrantesAnexo({
   inscripciones,
   puedeGestionar,
 }: {
-  anexo: { id: number; numero: string; cuposReferencia: number; sistemaId: number };
+  anexo: { id: number; numero: string; cuposReferencia: number; sistemaId: number; unidadId: number; unidadNombre: string };
   inscripciones: InscripcionAnexo[];
   puedeGestionar: boolean;
 }) {
@@ -37,7 +37,7 @@ export function IntegrantesAnexo({
   return (
     <Tarjeta>
       <TituloTarjeta
-        titulo="Integrantes del anexo"
+        titulo={`Integrantes del anexo · ${anexo.unidadNombre}`}
         descripcion={
           <span className="flex flex-wrap items-center gap-2">
             <span className="tabular-nums">
@@ -78,7 +78,13 @@ export function IntegrantesAnexo({
       )}
 
       {puedeGestionar && (
-        <ModalAgregarIntegrante abierto={agregar} onCerrar={() => setAgregar(false)} anexoId={anexo.id} anexoNumero={anexo.numero} />
+        <ModalAgregarIntegrante
+          abierto={agregar}
+          onCerrar={() => setAgregar(false)}
+          anexoId={anexo.id}
+          unidadId={anexo.unidadId}
+          anexoNumero={anexo.numero}
+        />
       )}
     </Tarjeta>
   );

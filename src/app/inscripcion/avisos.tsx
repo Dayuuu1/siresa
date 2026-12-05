@@ -27,7 +27,7 @@ export function AvisoCerrado({ titulo, detalle, conEnlaceGeneral = false }: { ti
       </p>
       {conEnlaceGeneral && (
         <Link href="/inscripcion" className="mt-4 inline-block text-sm font-medium text-primario underline">
-          Ir al formulario general de inscripción
+          Elegir otra unidad ejecutora
         </Link>
       )}
     </section>

@@ -3,19 +3,19 @@ import { prisma } from "@/lib/prisma";
 import { diferencias, registrarActividad } from "@/lib/auditoria";
 import { nombreContraloria } from "@/lib/dominio";
 import { ErrorNegocio, ErrorNoEncontrado, ErrorPermiso } from "@/lib/errores";
-import { puedeCrearPersona, puedeEditarPersona, puedeEliminarPersona, type Actor } from "@/lib/permisos";
+import { puedeCrearPersona, puedeEditarPersona, puedeEliminarPersona, type Actor, type Ambito } from "@/lib/permisos";
 import type { PersonaInput } from "@/lib/validacion";
 
 const SUBJECT = "Persona";
 const CAMPOS: (keyof PersonaInput)[] = ["codigoContraloria", "dni", "nombres", "apellidos", "cargo", "correo", "telefono"];
 
-/** Sistemas donde la persona es responsable vigente (para la política de edición). */
-export async function sistemasVigentesDePersona(personaId: number): Promise<number[]> {
+/** Ámbitos (UE × sistema) donde la persona es responsable vigente (para la política de edición). */
+export async function ambitosVigentesDePersona(personaId: number): Promise<Ambito[]> {
   const filas = await prisma.responsable.findMany({
     where: { personaId, fechaFin: null },
-    select: { sistemaId: true },
+    select: { sistemaId: true, unidadId: true },
   });
-  return [...new Set(filas.map((f) => f.sistemaId))];
+  return filas;
 }
 
 async function validarUnicidad(datos: PersonaInput, excluirId?: number) {
@@ -71,7 +71,7 @@ export async function crearPersona(actor: Actor, datos: PersonaInput) {
 export async function actualizarPersona(actor: Actor, personaId: number, datos: PersonaInput) {
   const actual = await prisma.persona.findFirst({ where: { id: personaId, deletedAt: null } });
   if (!actual) throw new ErrorNoEncontrado("La persona no existe.");
-  if (!puedeEditarPersona(actor, await sistemasVigentesDePersona(personaId))) {
+  if (!puedeEditarPersona(actor, await ambitosVigentesDePersona(personaId))) {
     throw new ErrorPermiso("La persona es responsable vigente de sistemas que usted no gestiona.");
   }
   await validarUnicidad(datos, personaId);
@@ -100,7 +100,7 @@ export async function actualizarPersona(actor: Actor, personaId: number, datos: 
 export async function cambiarEstadoPersona(actor: Actor, personaId: number, activo: boolean) {
   const actual = await prisma.persona.findFirst({ where: { id: personaId, deletedAt: null } });
   if (!actual) throw new ErrorNoEncontrado("La persona no existe.");
-  if (!puedeEditarPersona(actor, await sistemasVigentesDePersona(personaId))) throw new ErrorPermiso();
+  if (!puedeEditarPersona(actor, await ambitosVigentesDePersona(personaId))) throw new ErrorPermiso();
   if (actual.activo === activo) return actual;
 
   if (!activo) {

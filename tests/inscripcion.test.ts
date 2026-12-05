@@ -10,7 +10,7 @@ import {
   registrarInscripcionPublica,
   retirarInscripcion,
 } from "@/server/services/inscripcion-service";
-import { anexo, crearActor, datosInscripcion, reiniciarBD } from "./helpers";
+import { anexo, crearActor, datosInscripcion, reiniciarBD, unidad } from "./helpers";
 
 describe("Inscripción pública de integrantes", () => {
   beforeEach(reiniciarBD);
@@ -22,6 +22,7 @@ describe("Inscripción pública de integrantes", () => {
       nombres: "  maría   elena ",
       apellidos: "quispe mamani",
       celular: "+51 987 654 321",
+      unidadId: "1",
       sistemaId: "2",
       anexoIds: ["2", "3"],
     });
@@ -117,6 +118,7 @@ describe("Inscripción pública de integrantes", () => {
     for (const dni of ["11111111", "22222222"]) {
       await inscribirManual(admin, {
         anexoId: a.id,
+        unidadId: (await unidad()).id,
         integrante: { dni, nombres: "PERSONA", apellidos: dni, celular: "911111111", correo: null, cargo: null, unidadOrganica: null },
       });
     }
@@ -132,6 +134,25 @@ describe("Inscripción pública de integrantes", () => {
     const log = await prisma.actividad.findMany({ orderBy: { id: "asc" } });
     expect(log.find((l) => l.logName === "inscripcion_publica")).toMatchObject({ causerId: null, subjectType: "Integrante" });
     expect(log.find((l) => l.event === "confirmado")).toMatchObject({ causerId: admin.id, subjectId: ins.id });
+  });
+
+  it("cada unidad ejecutora recibe sus propias inscripciones: la misma persona puede estar en el mismo anexo de dos UE", async () => {
+    const enSede = await registrarInscripcionPublica(await datosInscripcion(["2.1"]));
+    const enSalud = await registrarInscripcionPublica(await datosInscripcion(["2.1"], {}, "salud"));
+    expect(enSede.nuevas).toEqual(["2.1"]);
+    expect(enSalud.nuevas).toEqual(["2.1"]);
+    expect(enSalud.unidad).toBe("DIRECCIÓN REGIONAL DE SALUD MADRE DE DIOS");
+    expect(await prisma.integrante.count()).toBe(1);
+    const porUnidad = await prisma.inscripcion.groupBy({ by: ["unidadId"], _count: true });
+    expect(porUnidad).toHaveLength(2);
+  });
+
+  it("no acepta inscripciones en una unidad ejecutora inactiva", async () => {
+    const manu = await unidad("sub-region-manu");
+    await prisma.unidadEjecutora.update({ where: { id: manu.id }, data: { activo: false } });
+    await expect(registrarInscripcionPublica(await datosInscripcion(["2.1"], {}, "sub-region-manu"))).rejects.toMatchObject({
+      code: "UNIDAD_INVALIDA",
+    });
   });
 
   it("ErrorNegocio expone un código estable para la interfaz", () => {

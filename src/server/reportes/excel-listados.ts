@@ -17,10 +17,11 @@ import {
 const FILA_ENCABEZADO = 4;
 
 /** Directorio de integrantes: una fila por inscripción, con autofiltro. */
-export async function generarDirectorioXlsx(filas: FilaDirectorio[], meta: { usuario: string }): Promise<Buffer> {
+export async function generarDirectorioXlsx(filas: FilaDirectorio[], meta: { usuario: string; unidad?: string }): Promise<Buffer> {
   const wb = nuevoLibro();
   const ws = wb.addWorksheet("Directorio de integrantes");
   const columnas: { titulo: string; ancho: number }[] = [
+    { titulo: "Unidad ejecutora", ancho: 24 },
     { titulo: "Sistema administrativo", ancho: 28 },
     { titulo: "N° anexo", ancho: 9 },
     { titulo: "Título del anexo", ancho: 40 },
@@ -39,7 +40,11 @@ export async function generarDirectorioXlsx(filas: FilaDirectorio[], meta: { usu
     { titulo: "Motivo (rechazo / retiro)", ancho: 34 },
   ];
   ws.columns = columnas.map((c) => ({ width: c.ancho }));
-  tituloHoja(ws, "Directorio de integrantes del equipo de transferencia", textoGenerado(meta.usuario));
+  tituloHoja(
+    ws,
+    `Directorio de integrantes del equipo de transferencia – ${meta.unidad ?? "todas las unidades ejecutoras"}`,
+    textoGenerado(meta.usuario),
+  );
 
   const enc = ws.getRow(FILA_ENCABEZADO);
   enc.values = columnas.map((c) => c.titulo);
@@ -49,6 +54,7 @@ export async function generarDirectorioXlsx(filas: FilaDirectorio[], meta: { usu
   for (const f of filas) {
     const fila = ws.getRow(r);
     fila.values = [
+      f.unidad.nombreCorto,
       etiquetaSistema(f.anexo.sistema),
       f.anexo.numero,
       f.anexo.titulo,
@@ -66,9 +72,9 @@ export async function generarDirectorioXlsx(filas: FilaDirectorio[], meta: { usu
       fechaHoraLima(f.revisadoEn),
       f.motivo ?? "",
     ];
-    fila.getCell(13).numFmt = "dd/mm/yyyy hh:mm";
-    fila.getCell(15).numFmt = "dd/mm/yyyy hh:mm";
-    if (f.estado === "pendiente") fila.getCell(4).fill = relleno(ARGB.ambarSuave);
+    fila.getCell(14).numFmt = "dd/mm/yyyy hh:mm";
+    fila.getCell(16).numFmt = "dd/mm/yyyy hh:mm";
+    if (f.estado === "pendiente") fila.getCell(5).fill = relleno(ARGB.ambarSuave);
     r++;
   }
   const ultima = Math.max(r - 1, FILA_ENCABEZADO);
@@ -80,7 +86,7 @@ export async function generarDirectorioXlsx(filas: FilaDirectorio[], meta: { usu
 }
 
 /** Anexos que aún no están Conformes ni «No aplica». */
-export async function generarPendientesXlsx(anexos: AnexoPendiente[], meta: { usuario: string }): Promise<Buffer> {
+export async function generarPendientesXlsx(anexos: AnexoPendiente[], meta: { usuario: string; unidad: string }): Promise<Buffer> {
   const wb = nuevoLibro();
   const ws = wb.addWorksheet("Anexos pendientes");
   const columnas: { titulo: string; ancho: number }[] = [
@@ -96,7 +102,7 @@ export async function generarPendientesXlsx(anexos: AnexoPendiente[], meta: { us
   ws.columns = columnas.map((c) => ({ width: c.ancho }));
   tituloHoja(
     ws,
-    "Anexos pendientes de revisión",
+    `Anexos pendientes de revisión – ${meta.unidad}`,
     `Anexos que aún no están Conformes ni «No aplica (justificado)»: ${anexos.length}. ${textoGenerado(meta.usuario)}`,
   );
   const enc = ws.getRow(FILA_ENCABEZADO);

@@ -82,6 +82,7 @@ export const usuarioSchema = z
       .refine((v) => v.length <= 150 && REGEX_CORREO.test(v), "Correo electrónico inválido."),
     rol: z.enum(ROLES_USUARIO, { error: "Seleccione un rol válido." }),
     sistemaIds: z.array(z.coerce.number().int().positive()).default([]),
+    unidadIds: z.array(z.coerce.number().int().positive()).default([]),
     activo: z.boolean(),
     password: z
       .string()
@@ -124,15 +125,27 @@ export const sistemaCatalogoSchema = z.object({
   unidadResponsable: textoRequerido(250, "Unidad responsable principal", 3),
   dependeDe: textoOpcional(100, "Depende de"),
   icono: z.string().refine((v) => ICONOS_DISPONIBLES.includes(v), "Seleccione un ícono válido."),
+  enlaceFormato: enlaceOpcional("Enlace del formato de anexos"),
+  activo: z.boolean(),
+});
+export type SistemaCatalogoInput = z.output<typeof sistemaCatalogoSchema>;
+
+// ─── Catálogo: unidades ejecutoras ─────────────────────────────────────────────
+export const unidadCatalogoSchema = z.object({
+  id: idSchema,
+  nombre: textoRequerido(200, "Nombre de la unidad ejecutora", 3),
+  nombreCorto: textoRequerido(80, "Nombre corto", 2),
+  codigo: textoOpcional(10, "Código"),
   slug: z
     .string({ error: "Enlace de inscripción: requerido." })
     .transform(slugificar)
     .refine((v) => v.length >= 2 && v.length <= 60, "Enlace de inscripción: de 2 a 60 caracteres (letras, números y guiones).")
     .refine((v) => REGEX_SLUG.test(v), "Enlace de inscripción: use solo letras, números y guiones."),
-  enlaceFormato: enlaceOpcional("Enlace del formato de anexos"),
+  titular: textoOpcional(150, "Titular"),
+  cargoTitular: textoOpcional(150, "Cargo del titular"),
   activo: z.boolean(),
 });
-export type SistemaCatalogoInput = z.output<typeof sistemaCatalogoSchema>;
+export type UnidadCatalogoInput = z.output<typeof unidadCatalogoSchema>;
 
 // ─── Catálogo: anexos ──────────────────────────────────────────────────────────
 export const anexoCatalogoSchema = z.object({

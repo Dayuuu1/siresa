@@ -9,6 +9,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { prisma } from "@/lib/prisma";
 import { requireUsuario } from "@/lib/auth/usuario";
+import { unidadActual } from "@/lib/unidad";
 import { ESTADOS_REVISADOS, etiquetaSistema } from "@/lib/dominio";
 import { clsBoton, EncabezadoPagina, Tarjeta } from "@/components/ui/basicos";
 
@@ -54,25 +55,32 @@ function Descargar({ href, texto, variante = "primario" }: { href: string; texto
 }
 
 export default async function ReportesPage() {
-  await requireUsuario();
+  const usuario = await requireUsuario();
+  const unidad = await unidadActual(usuario);
+  const ue = `ue=${unidad.id}`;
 
-  const [sistemas, totalAnexos, pendientesRevision, confirmados, pendientesInscripcion] = await Promise.all([
+  const [sistemas, totalAnexos, revisados, confirmados, pendientesInscripcion, confirmadosTodas, pendientesTodas] = await Promise.all([
     prisma.sistemaAdministrativo.findMany({
       where: { activo: true },
       orderBy: { numero: "asc" },
       select: { id: true, numero: true, nombre: true },
     }),
     prisma.anexo.count({ where: { sistema: { activo: true } } }),
-    prisma.anexo.count({ where: { estadoRevision: { notIn: ESTADOS_REVISADOS }, sistema: { activo: true } } }),
+    prisma.revisionAnexo.count({
+      where: { unidadId: unidad.id, estadoRevision: { in: ESTADOS_REVISADOS }, anexo: { sistema: { activo: true } } },
+    }),
+    prisma.inscripcion.count({ where: { unidadId: unidad.id, estado: "confirmado" } }),
+    prisma.inscripcion.count({ where: { unidadId: unidad.id, estado: "pendiente" } }),
     prisma.inscripcion.count({ where: { estado: "confirmado" } }),
     prisma.inscripcion.count({ where: { estado: "pendiente" } }),
   ]);
+  const pendientesRevision = totalAnexos - revisados;
 
   return (
     <>
       <EncabezadoPagina
         titulo="Reportes"
-        subtitulo="Descargue la información actualizada en Excel o PDF. Los PDF llevan el encabezado institucional, la fecha y hora de generación y el usuario que los generó."
+        subtitulo={`Reportes de ${unidad.nombre} (cambie la unidad ejecutora desde el menú). Los PDF llevan el encabezado institucional, la fecha y hora de generación y el usuario que los generó.`}
         migas={[{ href: "/", texto: "Inicio" }, { texto: "Reportes" }]}
       />
 
@@ -81,9 +89,10 @@ export default async function ReportesPage() {
           icono={<TableCellsIcon className="size-6" />}
           titulo="Consolidado RCT (Excel)"
           descripcion="Libro con el mismo formato del archivo de trabajo: hojas «Resumen» (con fórmulas de avance), «Consolidado» de los anexos y «Registro de integrantes»."
-          detalle={`${sistemas.length} sistemas · ${totalAnexos} anexos · ${confirmados} integrantes confirmados`}
+          detalle={`${unidad.nombreCorto}: ${sistemas.length} sistemas · ${totalAnexos} anexos · ${confirmados} integrantes confirmados`}
         >
           <form action="/api/reportes/consolidado" method="get" className="flex flex-wrap items-center gap-3">
+            <input type="hidden" name="ue" value={unidad.id} />
             <label className="flex items-center gap-2 text-sm text-slate-700">
               <input type="checkbox" name="pendientes" value="1" className="size-4 accent-primario" />
               Incluir inscripciones pendientes ({pendientesInscripcion})
@@ -101,7 +110,7 @@ export default async function ReportesPage() {
           descripcion="Avance de revisión por sistema administrativo: anexos por estado, % revisado, integrantes confirmados frente a cupos y responsable ante la Contraloría."
           detalle="A4 horizontal"
         >
-          <Descargar href="/api/reportes/resumen" texto="Descargar PDF" />
+          <Descargar href={`/api/reportes/resumen?${ue}`} texto="Descargar PDF" />
         </TarjetaReporte>
 
         <TarjetaReporte
@@ -111,6 +120,7 @@ export default async function ReportesPage() {
           detalle="A4 vertical"
         >
           <form action="/api/reportes/integrantes" method="get" className="flex w-full flex-wrap items-end gap-3">
+            <input type="hidden" name="ue" value={unidad.id} />
             <label className="min-w-56 flex-1 text-sm text-slate-700">
               <span className="mb-1.5 block text-[13px] font-medium">Sistema</span>
               <select name="sistemaId" className="campo" defaultValue="">
@@ -136,8 +146,8 @@ export default async function ReportesPage() {
         <TarjetaReporte
           icono={<DocumentTextIcon className="size-6" />}
           titulo="Directorio de integrantes (Excel)"
-          descripcion="Una fila por inscripción con todos los datos del integrante, estado, origen (formulario o registro manual), quién la revisó y cuándo. Incluye autofiltro."
-          detalle={`${confirmados} confirmadas · ${pendientesInscripcion} pendientes`}
+          descripcion="Todas las unidades ejecutoras: una fila por inscripción con la unidad ejecutora, los datos del integrante, estado, origen (formulario o registro manual), quién la revisó y cuándo. Incluye autofiltro."
+          detalle={`${confirmadosTodas} confirmadas · ${pendientesTodas} pendientes (todas las UE)`}
         >
           <Descargar href="/api/reportes/directorio" texto="Descargar Excel" />
         </TarjetaReporte>
@@ -148,8 +158,8 @@ export default async function ReportesPage() {
           descripcion="Anexos que aún no están Conformes ni justificados como «No aplica»: unidad responsable, estado, profesional asignado y observaciones."
           detalle={`${pendientesRevision} de ${totalAnexos} anexos por revisar`}
         >
-          <Descargar href="/api/reportes/pendientes?formato=pdf" texto="PDF" />
-          <Descargar href="/api/reportes/pendientes?formato=xlsx" texto="Excel" variante="secundario" />
+          <Descargar href={`/api/reportes/pendientes?${ue}&formato=pdf`} texto="PDF" />
+          <Descargar href={`/api/reportes/pendientes?${ue}&formato=xlsx`} texto="Excel" variante="secundario" />
         </TarjetaReporte>
       </div>
     </>

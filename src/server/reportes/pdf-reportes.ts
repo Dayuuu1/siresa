@@ -5,10 +5,10 @@ import type { RowInput } from "jspdf-autotable";
 import { crearDocumento, finalizarDocumento, GRIS_TEXTO, MARGEN, parrafo, ROJO, seccion, tabla, type MetaPdf } from "./pdf-base";
 
 // ─── b) Resumen por sistema (A4 horizontal) ────────────────────────────────────
-export function generarResumenPdf(sistemas: SistemaReporte[], meta: { usuario: string }): Buffer {
+export function generarResumenPdf(sistemas: SistemaReporte[], meta: { usuario: string; unidad: string }): Buffer {
   const m: MetaPdf = {
     titulo: "Resumen por sistema administrativo",
-    subtitulo: "Rendición de Cuentas y Transferencia - Sección I: Sistemas Administrativos. Avance de revisión de anexos.",
+    subtitulo: `Unidad ejecutora: ${meta.unidad}. Rendición de Cuentas y Transferencia - Sección I: Sistemas Administrativos. Avance de revisión de anexos.`,
     usuario: meta.usuario,
     orientacion: "landscape",
   };
@@ -99,11 +99,11 @@ export function generarResumenPdf(sistemas: SistemaReporte[], meta: { usuario: s
 // ─── c) Integrantes por anexo (A4 vertical) ────────────────────────────────────
 export function generarIntegrantesPdf(
   sistemas: SistemaReporte[],
-  meta: { usuario: string; conFirma?: boolean; filtro?: string },
+  meta: { usuario: string; unidad: string; conFirma?: boolean; filtro?: string },
 ): Buffer {
   const m: MetaPdf = {
     titulo: "Integrantes del equipo de transferencia por anexo",
-    subtitulo: meta.filtro ? `Sistema: ${meta.filtro}. Solo integrantes confirmados.` : "Solo integrantes confirmados.",
+    subtitulo: `Unidad ejecutora: ${meta.unidad}. ${meta.filtro ? `Sistema: ${meta.filtro}. ` : ""}Solo integrantes confirmados.`,
     usuario: meta.usuario,
     orientacion: "portrait",
   };
@@ -161,10 +161,10 @@ export function generarIntegrantesPdf(
 }
 
 // ─── e) Anexos pendientes de revisión (A4 horizontal) ──────────────────────────
-export function generarPendientesPdf(anexos: AnexoPendiente[], meta: { usuario: string }): Buffer {
+export function generarPendientesPdf(anexos: AnexoPendiente[], meta: { usuario: string; unidad: string }): Buffer {
   const m: MetaPdf = {
     titulo: "Anexos pendientes de revisión",
-    subtitulo: `Anexos que aún no están Conformes ni «No aplica (justificado)»: ${anexos.length}.`,
+    subtitulo: `Unidad ejecutora: ${meta.unidad}. Anexos que aún no están Conformes ni «No aplica (justificado)»: ${anexos.length}.`,
     usuario: meta.usuario,
     orientacion: "landscape",
   };

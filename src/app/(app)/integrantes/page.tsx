@@ -8,17 +8,19 @@ import { leerPaginacion, param } from "@/lib/acciones";
 import { ESTADOS_INSCRIPCION, ETIQUETA_ESTADO_INSCRIPCION, etiquetaSistema } from "@/lib/dominio";
 import { clsBoton, cn, EncabezadoPagina, Kpi, Tarjeta, Vacio } from "@/components/ui/basicos";
 import { FiltrosPlegables } from "@/components/ui/filtros";
+import { unidadActual, unidadesActivas } from "@/lib/unidad";
 import { Paginacion } from "@/components/ui/paginacion";
 
 export const metadata: Metadata = { title: "Integrantes" };
 
 export default async function IntegrantesPage({ searchParams }: PageProps<"/integrantes">) {
-  await requireUsuario();
+  const usuario = await requireUsuario();
   const sp = await searchParams;
   const { pagina, porPagina, skip } = leerPaginacion(sp);
 
   const q = param(sp, "q").slice(0, 80);
   const sistemaId = Number(param(sp, "sistema")) || null;
+  const unidadFiltro = Number(param(sp, "ue")) || null;
   const estadoParam = param(sp, "estado");
   const estado = (ESTADOS_INSCRIPCION as readonly string[]).includes(estadoParam) ? (estadoParam as EstadoInscripcion) : null;
   const eliminado = param(sp, "eliminado") === "1";
@@ -36,16 +38,20 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
           })),
         }
       : {}),
-    ...(estado || sistemaId
+    ...(estado || sistemaId || unidadFiltro
       ? {
           inscripciones: {
-            some: { ...(estado ? { estado } : {}), ...(sistemaId ? { anexo: { sistemaId } } : {}) },
+            some: {
+              ...(estado ? { estado } : {}),
+              ...(sistemaId ? { anexo: { sistemaId } } : {}),
+              ...(unidadFiltro ? { unidadId: unidadFiltro } : {}),
+            },
           },
         }
       : {}),
   };
 
-  const [total, totalGeneral, confirmados, pendientes, integrantes, sistemas] = await Promise.all([
+  const [total, totalGeneral, confirmados, pendientes, integrantes, sistemas, unidades, actual] = await Promise.all([
     prisma.integrante.count({ where }),
     prisma.integrante.count(),
     prisma.integrante.count({ where: { inscripciones: { some: { estado: "confirmado" } } } }),
@@ -58,14 +64,21 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
       include: {
         inscripciones: {
           where: { estado: { in: ["confirmado", "pendiente"] } },
-          include: { anexo: { select: { id: true, numero: true, orden: true, sistema: { select: { nombre: true } } } } },
+          include: {
+            anexo: { select: { id: true, numero: true, orden: true, sistema: { select: { nombre: true } } } },
+            unidad: { select: { nombreCorto: true, orden: true } },
+          },
         },
       },
     }),
     prisma.sistemaAdministrativo.findMany({ orderBy: { numero: "asc" }, select: { id: true, numero: true, nombre: true } }),
+    unidadesActivas(),
+    unidadActual(usuario),
   ]);
 
-  const hayFiltros = q || sistemaId || estado;
+  const hayFiltros = q || sistemaId || estado || unidadFiltro;
+  // PDF de integrantes por anexo: de la UE filtrada o, si no, de la UE de trabajo
+  const ueReporte = unidadFiltro ?? actual.id;
 
   return (
     <>
@@ -88,11 +101,22 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
 
       <Tarjeta className="mb-4 p-3 sm:p-4">
         <FiltrosPlegables activos={Boolean(hayFiltros)}>
-        <form method="get" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1.5fr_1fr_auto]">
+        <form method="get" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1.2fr_1.5fr_1fr_auto]">
           <input type="hidden" name="porPagina" value={porPagina} />
           <label className="text-sm">
             <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Buscar</span>
             <input type="search" name="q" defaultValue={q} placeholder="DNI, nombres o apellidos" className="campo" />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Unidad ejecutora</span>
+            <select name="ue" defaultValue={unidadFiltro ?? ""} className="campo">
+              <option value="">Todas</option>
+              {unidades.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nombreCorto}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="text-sm">
             <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Sistema</span>
@@ -137,10 +161,10 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
             {hayFiltros ? " con estos filtros" : " en el directorio"}
           </p>
           <div className="flex gap-2">
-            <a href="/api/reportes/integrantes?formato=xlsx" className={clsBoton("secundario", "sm")}>
+            <a href={`/api/reportes/directorio${unidadFiltro ? `?ue=${unidadFiltro}` : ""}`} className={clsBoton("secundario", "sm")}>
               <ArrowDownTrayIcon className="size-4" /> Excel
             </a>
-            <a href="/api/reportes/integrantes?formato=pdf" className={clsBoton("secundario", "sm")}>
+            <a href={`/api/reportes/integrantes?ue=${ueReporte}`} className={clsBoton("secundario", "sm")}>
               <ArrowDownTrayIcon className="size-4" /> PDF
             </a>
           </div>
@@ -157,13 +181,13 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
                   <th>Apellidos y nombres</th>
                   <th>Celular</th>
                   <th>Cargo</th>
-                  <th>Sistema / anexos</th>
+                  <th>UE / sistema / anexos</th>
                   <th>Registrado</th>
                 </tr>
               </thead>
               <tbody>
                 {integrantes.map((i, indice) => {
-                  const ordenadas = [...i.inscripciones].sort((a, b) => a.anexo.orden - b.anexo.orden);
+                  const ordenadas = [...i.inscripciones].sort((a, b) => a.unidad.orden - b.unidad.orden || a.anexo.orden - b.anexo.orden);
                   return (
                     <tr key={i.id}>
                       <td className="ocultar-movil text-center tabular-nums text-slate-400">{skip + indice + 1}</td>
@@ -204,13 +228,13 @@ export default async function IntegrantesPage({ searchParams }: PageProps<"/inte
                           {i.unidadOrganica && <span className="block text-slate-500">{i.unidadOrganica}</span>}
                         </div>
                       </td>
-                      <td data-label="Sistema / anexos" className="min-w-40">
+                      <td data-label="UE / anexos" className="min-w-40">
                         {ordenadas.length === 0 ? (
                           <span className="text-xs text-slate-400">Sin inscripciones activas</span>
                         ) : (
                           <div className="flex flex-wrap items-center gap-1">
                             <span className="block w-full text-xs text-slate-600">
-                              {[...new Set(ordenadas.map((o) => o.anexo.sistema.nombre))].join(" · ")}
+                              {[...new Set(ordenadas.map((o) => `${o.unidad.nombreCorto}: ${o.anexo.sistema.nombre}`))].join(" · ")}
                             </span>
                             {ordenadas.map((ins) => (
                               <Link

@@ -9,7 +9,7 @@ import { registrarInscripcionPublica } from "@/server/services/inscripcion-servi
 import { permitirEnvio } from "./limitador";
 
 export type RespuestaInscripcion =
-  | { ok: true; nombre: string; sistema: string; nuevas: string[]; reactivadas: string[]; yaRegistradas: string[] }
+  | { ok: true; nombre: string; unidad: string; sistema: string; nuevas: string[]; reactivadas: string[]; yaRegistradas: string[] }
   | { ok: false; error: string; campos?: Record<string, string> };
 
 async function ipCliente(): Promise<string> {
@@ -34,7 +34,7 @@ export async function enviarInscripcion(fd: FormData): Promise<RespuestaInscripc
   // Honeypot: los bots llenan el campo oculto. Se responde como éxito sin guardar nada.
   if (String(fd.get("sitio_web") ?? "").trim()) {
     permitirEnvio(ip);
-    return { ok: true, nombre: "", sistema: "", nuevas: [], reactivadas: [], yaRegistradas: [] };
+    return { ok: true, nombre: "", unidad: "", sistema: "", nuevas: [], reactivadas: [], yaRegistradas: [] };
   }
 
   let datos;
@@ -62,6 +62,7 @@ export async function enviarInscripcion(fd: FormData): Promise<RespuestaInscripc
     return {
       ok: true,
       nombre: r.nombre,
+      unidad: r.unidad,
       sistema: r.sistema,
       nuevas: r.nuevas,
       reactivadas: r.reactivadas,

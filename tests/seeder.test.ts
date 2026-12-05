@@ -43,8 +43,8 @@ describe("Seeders (datos del Excel «Consolidado anexos RCT»)", () => {
     expect(cupos["11.2"]).toBe(1);
   });
 
-  it("todos los anexos inician en estado Pendiente y el formulario de inscripción abierto", async () => {
-    expect(await prisma.anexo.count({ where: { estadoRevision: "pendiente" } })).toBe(33);
+  it("todos los anexos inician en estado Pendiente (sin revisiones) y el formulario de inscripción abierto", async () => {
+    expect(await prisma.revisionAnexo.count()).toBe(0);
     expect((await prisma.configuracion.findUnique({ where: { clave: "inscripcion.abierta" } }))?.valor).toBe("true");
   });
 
@@ -61,13 +61,28 @@ describe("Seeders (datos del Excel «Consolidado anexos RCT»)", () => {
     expect(inactivos.map((s) => s.codigo).sort()).toEqual(["SA-CTR", "SA-DJE", "SA-MOD", "SA-PLA"]);
   });
 
-  it("cada sistema tiene su propio enlace de inscripción (slug único y válido)", async () => {
-    const sistemas = await prisma.sistemaAdministrativo.findMany({ orderBy: { numero: "asc" }, select: { slug: true } });
-    const slugs = sistemas.map((s) => s.slug);
-    expect(new Set(slugs).size).toBe(11);
+  it("crea las 8 unidades ejecutoras, cada una con su enlace de inscripción (Sede Central primero)", async () => {
+    const unidades = await prisma.unidadEjecutora.findMany({ orderBy: { orden: "asc" }, select: { slug: true, activo: true, nombre: true } });
+    const slugs = unidades.map((u) => u.slug);
+    expect(slugs).toEqual([
+      "sede-central",
+      "agraria",
+      "transportes",
+      "educacion",
+      "salud",
+      "hospital-santa-rosa",
+      "proyecto-especial",
+      "sub-region-manu",
+    ]);
     expect(slugs.every((s) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s))).toBe(true);
-    expect(slugs).toContain("tesoreria");
-    expect(slugs).toContain("recursos-humanos");
+    expect(unidades.every((u) => u.activo)).toBe(true);
+    expect(unidades[0].nombre).toBe("GOBIERNO REGIONAL MADRE DE DIOS");
+  });
+
+  it("los responsables iniciales pertenecen a la Sede Central", async () => {
+    const sede = await prisma.unidadEjecutora.findUniqueOrThrow({ where: { slug: "sede-central" } });
+    const total = await prisma.responsable.count({ where: { fechaFin: null } });
+    expect(await prisma.responsable.count({ where: { fechaFin: null, unidadId: sede.id } })).toBe(total);
   });
 
   it("EA1283 es responsable de 2 sistemas (Planeamiento y Modernización)", async () => {

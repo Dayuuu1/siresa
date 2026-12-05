@@ -10,6 +10,8 @@ import { puedeGestionarInscripcion, puedeRevisarAnexo } from "@/lib/permisos";
 import { BadgeEstadoRevision, clsBoton, cn, EncabezadoPagina, Tarjeta, TituloTarjeta } from "@/components/ui/basicos";
 import { IconoSistema } from "@/components/ui/icono-sistema";
 import { IntegrantesAnexo } from "@/components/inscripciones/integrantes-anexo";
+import { rutaCambiarUnidad, unidadActual, unidadesActivas } from "@/lib/unidad";
+import { REVISION_PENDIENTE } from "@/server/services/anexo-service";
 import { FormularioRevision } from "./formulario-revision";
 
 export async function generateMetadata({ params }: PageProps<"/anexos/[id]">): Promise<Metadata> {
@@ -23,11 +25,13 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
 
+  const unidad = await unidadActual(usuario);
   const anexo = await prisma.anexo.findUnique({
     where: { id },
     include: {
       sistema: true,
       inscripciones: {
+        where: { unidadId: unidad.id },
         include: { integrante: true },
         orderBy: [{ estado: "asc" }, { createdAt: "asc" }],
       },
@@ -35,12 +39,17 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
   });
   if (!anexo) notFound();
 
-  const [anterior, siguiente] = await Promise.all([
+  const [anterior, siguiente, revisionesAnexo, confirmadosPorUnidad, unidades] = await Promise.all([
     prisma.anexo.findFirst({ where: { orden: { lt: anexo.orden } }, orderBy: { orden: "desc" }, select: { id: true, numero: true } }),
     prisma.anexo.findFirst({ where: { orden: { gt: anexo.orden } }, orderBy: { orden: "asc" }, select: { id: true, numero: true } }),
+    prisma.revisionAnexo.findMany({ where: { anexoId: anexo.id } }),
+    prisma.inscripcion.groupBy({ by: ["unidadId"], where: { anexoId: anexo.id, estado: "confirmado" }, _count: true }),
+    unidadesActivas(),
   ]);
+  const revision = revisionesAnexo.find((r) => r.unidadId === unidad.id) ?? REVISION_PENDIENTE;
+  const ambito = { sistemaId: anexo.sistemaId, unidadId: unidad.id };
 
-  const puedeRevisar = puedeRevisarAnexo(usuario, anexo);
+  const puedeRevisar = puedeRevisarAnexo(usuario, ambito);
   const aportan = listaUnidades(anexo.unidadesAportan);
   const confirmados = anexo.inscripciones.filter((i) => i.estado === "confirmado");
 
@@ -81,7 +90,7 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
         subtitulo={
           <span className="flex flex-wrap items-center gap-2">
             <IconoSistema icono={anexo.sistema.icono} className="size-4 text-slate-400" />
-            {etiquetaSistema(anexo.sistema)} <BadgeEstadoRevision estado={anexo.estadoRevision} />
+            {etiquetaSistema(anexo.sistema)} · {unidad.nombreCorto} <BadgeEstadoRevision estado={revision.estadoRevision} />
           </span>
         }
         acciones={
@@ -120,16 +129,17 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
         <Tarjeta className="self-start xl:col-span-2">
           <TituloTarjeta
             titulo="Avance de revisión"
-            descripcion={puedeRevisar ? "Estado, profesional asignado, fecha y observaciones." : undefined}
+            descripcion={`${unidad.nombre}${puedeRevisar ? ". Estado, profesional asignado, fecha y observaciones." : ""}`}
           />
           {puedeRevisar ? (
             <FormularioRevision
               anexoId={anexo.id}
+              unidadId={unidad.id}
               inicial={{
-                estadoRevision: anexo.estadoRevision,
-                profesionalAsignado: anexo.profesionalAsignado ?? "",
-                fechaRevision: anexo.fechaRevision ? isoDesdeFecha(anexo.fechaRevision) : "",
-                observaciones: anexo.observaciones ?? "",
+                estadoRevision: revision.estadoRevision,
+                profesionalAsignado: revision.profesionalAsignado ?? "",
+                fechaRevision: revision.fechaRevision ? isoDesdeFecha(revision.fechaRevision) : "",
+                observaciones: revision.observaciones ?? "",
               }}
               sugerencias={confirmados.map((i) => nombreCompleto(i.integrante))}
             />
@@ -137,10 +147,10 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
             <dl className="space-y-4 px-4 py-4 text-sm sm:px-5">
               {(
                 [
-                  ["Estado de revisión", ETIQUETA_ESTADO_REVISION[anexo.estadoRevision]],
-                  ["Profesional asignado", anexo.profesionalAsignado ?? "—"],
-                  ["Fecha de revisión", formatFecha(anexo.fechaRevision)],
-                  ["Observaciones", anexo.observaciones ?? "—"],
+                  ["Estado de revisión", ETIQUETA_ESTADO_REVISION[revision.estadoRevision]],
+                  ["Profesional asignado", revision.profesionalAsignado ?? "—"],
+                  ["Fecha de revisión", formatFecha(revision.fechaRevision)],
+                  ["Observaciones", revision.observaciones ?? "—"],
                 ] as const
               ).map(([k, v]) => (
                 <div key={k}>
@@ -155,7 +165,14 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
 
       <div className="mt-4 sm:mt-6">
         <IntegrantesAnexo
-          anexo={{ id: anexo.id, numero: anexo.numero, cuposReferencia: anexo.cuposReferencia, sistemaId: anexo.sistemaId }}
+          anexo={{
+            id: anexo.id,
+            numero: anexo.numero,
+            cuposReferencia: anexo.cuposReferencia,
+            sistemaId: anexo.sistemaId,
+            unidadId: unidad.id,
+            unidadNombre: unidad.nombreCorto,
+          }}
           inscripciones={anexo.inscripciones.map((i) => ({
             id: i.id,
             estado: i.estado,
@@ -173,9 +190,62 @@ export default async function AnexoPage({ params }: PageProps<"/anexos/[id]">) {
               unidadOrganica: i.integrante.unidadOrganica,
             },
           }))}
-          puedeGestionar={puedeGestionarInscripcion(usuario, anexo)}
+          puedeGestionar={puedeGestionarInscripcion(usuario, ambito)}
         />
       </div>
+
+      <Tarjeta className="mt-4 overflow-hidden sm:mt-6">
+        <TituloTarjeta
+          titulo={`Anexo ${anexo.numero} en las unidades ejecutoras`}
+          descripcion="Cada unidad ejecutora elabora y revisa su propio anexo. Elija una para ver su detalle."
+        />
+        <div className="desplazable">
+          <table className="tabla tabla-apilable">
+            <thead>
+              <tr>
+                <th>Unidad ejecutora</th>
+                <th>Estado</th>
+                <th>Profesional asignado</th>
+                <th>Fecha de revisión</th>
+                <th className="text-right">Integrantes / cupos</th>
+              </tr>
+            </thead>
+            <tbody>
+              {unidades.map((u) => {
+                const r = revisionesAnexo.find((x) => x.unidadId === u.id) ?? REVISION_PENDIENTE;
+                const n = confirmadosPorUnidad.find((x) => x.unidadId === u.id)?._count ?? 0;
+                return (
+                  <tr key={u.id} className={cn(u.id === unidad.id && "bg-primario-suave/40")}>
+                    <td className="celda-principal">
+                      <a href={rutaCambiarUnidad(u.slug, `/anexos/${anexo.id}`)} className="font-medium text-slate-900 hover:text-primario">
+                        {u.nombreCorto}
+                        {u.id === unidad.id && <span className="ml-2 text-xs font-normal text-primario">seleccionada</span>}
+                      </a>
+                    </td>
+                    <td data-label="Estado">
+                      <span>
+                        <BadgeEstadoRevision estado={r.estadoRevision} />
+                      </span>
+                    </td>
+                    <td data-label="Profesional" className={cn("text-slate-700", !r.profesionalAsignado && "ocultar-movil")}>
+                      {r.profesionalAsignado ?? <span className="text-slate-300">—</span>}
+                    </td>
+                    <td data-label="Fecha de revisión" className={cn("tabular-nums text-slate-600", !r.fechaRevision && "ocultar-movil")}>
+                      {formatFecha(r.fechaRevision)}
+                    </td>
+                    <td data-label="Integrantes / cupos" className="text-right tabular-nums">
+                      <span>
+                        <span className="font-medium text-slate-900">{n}</span>
+                        <span className="text-slate-400"> / {anexo.cuposReferencia}</span>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Tarjeta>
     </>
   );
 }

@@ -25,7 +25,7 @@ const FILA_INICIO_CONSOLIDADO = 5;
  */
 export async function generarConsolidadoXlsx(
   sistemas: SistemaReporte[],
-  meta: { usuario: string; incluirPendientes?: boolean },
+  meta: { usuario: string; unidad: string; incluirPendientes?: boolean },
 ): Promise<Buffer> {
   const wb = nuevoLibro();
   // El orden de creación define el orden de las pestañas.
@@ -33,21 +33,21 @@ export async function generarConsolidadoXlsx(
   const wsConsolidado = wb.addWorksheet("Consolidado");
   const wsIntegrantes = wb.addWorksheet("Registro de integrantes");
 
-  const ultimaFila = hojaConsolidado(wsConsolidado, sistemas, meta.usuario);
-  hojaResumen(wsResumen, sistemas, ultimaFila, meta.usuario);
-  hojaIntegrantes(wsIntegrantes, sistemas, Boolean(meta.incluirPendientes), meta.usuario);
+  const ultimaFila = hojaConsolidado(wsConsolidado, sistemas, meta.usuario, meta.unidad);
+  hojaResumen(wsResumen, sistemas, ultimaFila, meta.usuario, meta.unidad);
+  hojaIntegrantes(wsIntegrantes, sistemas, Boolean(meta.incluirPendientes), meta.usuario, meta.unidad);
 
   return libroABuffer(wb);
 }
 
 // ─── Consolidado ───────────────────────────────────────────────────────────────
-function hojaConsolidado(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], usuario: string): number {
+function hojaConsolidado(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], usuario: string, unidad: string): number {
   const anchos = [5, 22, 8, 38, 48, 32, 34, 26, 30, 44, 46, 15, 22, 12, 34];
   ws.columns = anchos.map((width) => ({ width }));
 
   tituloHoja(
     ws,
-    "Cuadro consolidado de anexos por sistema administrativo – GOREMAD",
+    `Cuadro consolidado de anexos por sistema administrativo – ${unidad}`,
     "Formatos de Rendición de Cuentas y Transferencia – Sección I: Sistemas Administrativos (entidades). " +
       "Asignación de unidades propuesta a partir del organigrama; validar con el ROF/MOF vigente.",
   );
@@ -137,11 +137,11 @@ function hojaConsolidado(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], usua
 }
 
 // ─── Resumen ───────────────────────────────────────────────────────────────────
-function hojaResumen(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], ultimaConsolidado: number, usuario: string) {
+function hojaResumen(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], ultimaConsolidado: number, usuario: string, unidad: string) {
   ws.columns = [5, 30, 36, 34, 40, 18, 10, 40, 14, 11, 11, 11, 11, 13, 11, 13, 12, 40].map((width) => ({ width }));
   tituloHoja(
     ws,
-    "Resumen por sistema administrativo",
+    `Resumen por sistema administrativo – ${unidad}`,
     "Número de anexos, unidad responsable principal y avance de revisión (se actualiza con la columna «Estado de revisión» de la hoja Consolidado).",
   );
   ws.getCell("A3").value = textoGenerado(usuario);
@@ -273,14 +273,14 @@ function valorColumna(s: SistemaReporte, col: string): number {
 }
 
 // ─── Registro de integrantes ───────────────────────────────────────────────────
-function hojaIntegrantes(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], incluirPendientes: boolean, usuario: string) {
+function hojaIntegrantes(ws: ExcelJS.Worksheet, sistemas: SistemaReporte[], incluirPendientes: boolean, usuario: string, unidad: string) {
   // Columna A vacía y angosta, como en el original (la tabla empieza en B).
   const anchos = [3, 6, 26, 9, 44, 11, 34, 12, 28, 26, 30, ...(incluirPendientes ? [13] : [])];
   ws.columns = anchos.map((width) => ({ width }));
 
   tituloHoja(
     ws,
-    "Registro de integrantes por anexo",
+    `Registro de integrantes por anexo – ${unidad}`,
     incluirPendientes
       ? "Integrantes confirmados e inscripciones pendientes de aprobación (resaltadas en ámbar)."
       : "Integrantes confirmados del equipo de transferencia.",

@@ -14,11 +14,13 @@ export function ModalAgregarIntegrante({
   abierto,
   onCerrar,
   anexoId,
+  unidadId,
   anexoNumero,
 }: {
   abierto: boolean;
   onCerrar: () => void;
   anexoId: number;
+  unidadId: number;
   anexoNumero: string;
 }) {
   const [busqueda, setBusqueda] = useState("");
@@ -71,6 +73,7 @@ export function ModalAgregarIntegrante({
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     fd.set("anexoId", String(anexoId));
+    fd.set("unidadId", String(unidadId));
     iniciar(async () => {
       const r = await inscribirManualAction(fd);
       if (notificar(r)) cerrar();

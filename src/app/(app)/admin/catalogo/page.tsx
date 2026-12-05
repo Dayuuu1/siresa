@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth/usuario";
 import { GestionCatalogo, type SistemaCatalogo } from "./gestion-catalogo";
+import { GestionUnidades } from "./gestion-unidades";
 
 export const metadata: Metadata = { title: "Catálogo" };
 
 export default async function CatalogoPage() {
   await requireAdmin();
+  const unidades = await prisma.unidadEjecutora.findMany({ orderBy: { orden: "asc" } });
   const sistemas = await prisma.sistemaAdministrativo.findMany({
     orderBy: { numero: "asc" },
     select: {
@@ -20,7 +22,6 @@ export default async function CatalogoPage() {
       unidadResponsable: true,
       dependeDe: true,
       icono: true,
-      slug: true,
       enlaceFormato: true,
       activo: true,
       anexos: {
@@ -42,5 +43,10 @@ export default async function CatalogoPage() {
     },
   });
 
-  return <GestionCatalogo sistemas={sistemas satisfies SistemaCatalogo[]} />;
+  return (
+    <div className="space-y-6">
+      <GestionUnidades unidades={unidades} />
+      <GestionCatalogo sistemas={sistemas satisfies SistemaCatalogo[]} />
+    </div>
+  );
 }

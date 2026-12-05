@@ -7,7 +7,7 @@ import { personaSchema } from "@/lib/validacion";
 import { actualizarRevision } from "@/server/services/anexo-service";
 import { cambiarEstadoPersona } from "@/server/services/persona-service";
 import { asignarResponsable, cambiarRol, darDeBaja } from "@/server/services/responsable-service";
-import { anexo, crearActor, persona, reiniciarBD, sistema } from "./helpers";
+import { anexo, crearActor, persona, reiniciarBD, sistema, unidad } from "./helpers";
 
 describe("Responsables ante Contraloría", () => {
   beforeEach(reiniciarBD);
@@ -16,8 +16,8 @@ describe("Responsables ante Contraloría", () => {
   it("permite varios responsables vigentes en un sistema", async () => {
     const admin = await crearActor("administrador");
     const tes = await sistema("SA-TES");
-    await asignarResponsable(admin, { sistemaId: tes.id, personaId: (await persona("EA5749")).id, rol: "alterno", fechaInicio: hoyISO() });
-    await asignarResponsable(admin, { sistemaId: tes.id, personaId: (await persona("E02148")).id, rol: "apoyo", fechaInicio: hoyISO() });
+    await asignarResponsable(admin, { unidadId: (await unidad()).id, sistemaId: tes.id, personaId: (await persona("EA5749")).id, rol: "alterno", fechaInicio: hoyISO() });
+    await asignarResponsable(admin, { unidadId: (await unidad()).id, sistemaId: tes.id, personaId: (await persona("E02148")).id, rol: "apoyo", fechaInicio: hoyISO() });
     expect(await prisma.responsable.count({ where: { sistemaId: tes.id, fechaFin: null } })).toBe(3);
   });
 
@@ -25,7 +25,7 @@ describe("Responsables ante Contraloría", () => {
     const admin = await crearActor("administrador");
     const tes = await sistema("SA-TES");
     const nuevo = await persona("EA5749");
-    const base = { sistemaId: tes.id, personaId: nuevo.id, rol: "principal" as const, fechaInicio: hoyISO() };
+    const base = { unidadId: (await unidad()).id, sistemaId: tes.id, personaId: nuevo.id, rol: "principal" as const, fechaInicio: hoyISO() };
 
     await expect(asignarResponsable(admin, base)).rejects.toMatchObject({ code: "PRINCIPAL_EXISTENTE" });
     await asignarResponsable(admin, { ...base, resolucionPrincipal: "alterno" });
@@ -38,7 +38,7 @@ describe("Responsables ante Contraloría", () => {
   it("al reemplazar con baja, el principal anterior pasa al historial con motivo", async () => {
     const admin = await crearActor("administrador");
     const tes = await sistema("SA-TES");
-    const base = { sistemaId: tes.id, personaId: (await persona("EA5749")).id, rol: "principal" as const, fechaInicio: hoyISO() };
+    const base = { unidadId: (await unidad()).id, sistemaId: tes.id, personaId: (await persona("EA5749")).id, rol: "principal" as const, fechaInicio: hoyISO() };
     await expect(asignarResponsable(admin, { ...base, resolucionPrincipal: "baja" })).rejects.toMatchObject({ code: "MOTIVO_REQUERIDO" });
     await asignarResponsable(admin, { ...base, resolucionPrincipal: "baja", motivoBajaPrincipal: "Rotación de personal" });
     const anterior = await prisma.responsable.findFirstOrThrow({ where: { sistemaId: tes.id, persona: { codigoContraloria: "EE7257" } } });
@@ -50,7 +50,7 @@ describe("Responsables ante Contraloría", () => {
     const admin = await crearActor("administrador");
     const tes = await sistema("SA-TES");
     await expect(
-      asignarResponsable(admin, { sistemaId: tes.id, personaId: (await persona("EE7257")).id, rol: "apoyo", fechaInicio: hoyISO() }),
+      asignarResponsable(admin, { unidadId: (await unidad()).id, sistemaId: tes.id, personaId: (await persona("EE7257")).id, rol: "apoyo", fechaInicio: hoyISO() }),
     ).rejects.toMatchObject({ code: "DUPLICADO" });
   });
 
@@ -71,6 +71,7 @@ describe("Responsables ante Contraloría", () => {
     const admin = await crearActor("administrador");
     const tes = await sistema("SA-TES");
     const alterno = await asignarResponsable(admin, {
+      unidadId: (await unidad()).id,
       sistemaId: tes.id,
       personaId: (await persona("EA5749")).id,
       rol: "alterno",
@@ -79,6 +80,18 @@ describe("Responsables ante Contraloría", () => {
     await expect(cambiarRol(admin, { responsableId: alterno.id, rol: "principal" })).rejects.toMatchObject({ code: "PRINCIPAL_EXISTENTE" });
     await cambiarRol(admin, { responsableId: alterno.id, rol: "principal", resolucionPrincipal: "alterno" });
     expect(await prisma.responsable.count({ where: { sistemaId: tes.id, rol: "principal", fechaFin: null } })).toBe(1);
+  });
+
+  it("cada unidad ejecutora tiene sus propios responsables (su propio principal)", async () => {
+    const admin = await crearActor("administrador");
+    const tes = await sistema("SA-TES");
+    const salud = await unidad("salud");
+    // La Sede Central ya tiene principal en Tesorería; en Salud se asigna otro sin conflicto
+    await asignarResponsable(admin, { unidadId: salud.id, sistemaId: tes.id, personaId: (await persona("EA5749")).id, rol: "principal", fechaInicio: hoyISO() });
+    expect(await prisma.responsable.count({ where: { sistemaId: tes.id, rol: "principal", fechaFin: null } })).toBe(2);
+    // La misma persona puede ser responsable del mismo sistema en otra UE
+    await asignarResponsable(admin, { unidadId: salud.id, sistemaId: tes.id, personaId: (await persona("EE7257")).id, rol: "apoyo", fechaInicio: hoyISO() });
+    expect(await prisma.responsable.count({ where: { unidadId: salud.id, fechaFin: null } })).toBe(2);
   });
 });
 
@@ -94,7 +107,7 @@ describe("Revisión de anexos y validaciones", () => {
   it("Observado y No aplica exigen observaciones; al cambiar de estado se registra la fecha", async () => {
     const admin = await crearActor("administrador");
     const a = await anexo("7.6");
-    const base = { anexoId: a.id, profesionalAsignado: null, fechaRevision: null, observaciones: null };
+    const base = { anexoId: a.id, unidadId: (await unidad()).id, profesionalAsignado: null, fechaRevision: null, observaciones: null };
     await expect(actualizarRevision(admin, { ...base, estadoRevision: "observado" })).rejects.toMatchObject({
       code: "OBSERVACION_REQUERIDA",
     });
@@ -104,6 +117,18 @@ describe("Revisión de anexos y validaciones", () => {
     const r = await actualizarRevision(admin, { ...base, estadoRevision: "conforme" });
     expect(r.fechaRevision?.toISOString().slice(0, 10)).toBe(hoyISO());
     expect(await prisma.actividad.count({ where: { subjectType: "Anexo", subjectId: a.id } })).toBe(1);
+  });
+
+  it("la revisión es de cada unidad ejecutora: revisar en una no cambia las demás", async () => {
+    const admin = await crearActor("administrador");
+    const a = await anexo("4.1");
+    const sede = await unidad("sede-central");
+    const salud = await unidad("salud");
+    await actualizarRevision(admin, { anexoId: a.id, unidadId: salud.id, estadoRevision: "conforme", profesionalAsignado: "CPC ANA RUIZ", fechaRevision: null, observaciones: null });
+    const enSalud = await prisma.revisionAnexo.findUniqueOrThrow({ where: { unidadId_anexoId: { unidadId: salud.id, anexoId: a.id } } });
+    expect(enSalud.estadoRevision).toBe("conforme");
+    // En la Sede Central sigue pendiente (sin registro)
+    expect(await prisma.revisionAnexo.findUnique({ where: { unidadId_anexoId: { unidadId: sede.id, anexoId: a.id } } })).toBeNull();
   });
 
   it("código Contraloría ^E[A-Z0-9]\\d{4}$ y DNI de 8 dígitos", () => {

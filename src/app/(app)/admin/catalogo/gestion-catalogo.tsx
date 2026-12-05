@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { PencilSquareIcon } from "@heroicons/react/24/outline";
-import { etiquetaSistema, listaUnidades, rutaInscripcion } from "@/lib/dominio";
+import { etiquetaSistema, listaUnidades } from "@/lib/dominio";
 import { Chip, clsBoton, cn, Tarjeta } from "@/components/ui/basicos";
 import { Campo, notificar } from "@/components/ui/formulario";
 import { ICONOS_DISPONIBLES, IconoSistema } from "@/components/ui/icono-sistema";
@@ -34,7 +34,6 @@ export type SistemaCatalogo = {
   unidadResponsable: string;
   dependeDe: string | null;
   icono: string;
-  slug: string;
   enlaceFormato: string | null;
   activo: boolean;
   anexos: AnexoCatalogo[];
@@ -75,11 +74,9 @@ export function GestionCatalogo({ sistemas }: { sistemas: SistemaCatalogo[] }) {
                   {s.enteRector}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  <span className="font-medium text-slate-600">Enlace de inscripción:</span>{" "}
-                  <span className="font-mono">{rutaInscripcion(s.slug)}</span> ·{" "}
                   {s.enlaceFormato ? (
                     <a href={s.enlaceFormato} target="_blank" rel="noopener noreferrer" className="font-medium text-primario hover:underline">
-                      formato de anexos
+                      Formato de anexos del sistema
                     </a>
                   ) : (
                     <span className="text-slate-400">sin enlace al formato de anexos</span>
@@ -242,28 +239,6 @@ function FormularioSistema({ sistema, onListo }: { sistema: SistemaCatalogo; onL
         </Campo>
         <Campo etiqueta="Archivo fuente" htmlFor={id("archivo")} error={errores.archivoFuente}>
           <input id={id("archivo")} name="archivoFuente" defaultValue={sistema.archivoFuente ?? ""} maxLength={200} className="campo font-mono text-xs" />
-        </Campo>
-        <Campo
-          etiqueta="Enlace de inscripción"
-          htmlFor={id("slug")}
-          error={errores.slug}
-          ayuda="Formulario propio del sistema. Si lo cambia, el enlace que ya compartió deja de funcionar."
-          className="sm:col-span-2"
-          requerido
-        >
-          <div className="flex items-stretch">
-            <span className="inline-flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-3 font-mono text-xs text-slate-500">
-              /inscripcion/
-            </span>
-            <input
-              id={id("slug")}
-              name="slug"
-              defaultValue={sistema.slug}
-              maxLength={60}
-              className="campo rounded-l-none font-mono text-xs"
-              aria-invalid={!!errores.slug}
-            />
-          </div>
         </Campo>
         <Campo
           etiqueta="Enlace del formato de anexos"

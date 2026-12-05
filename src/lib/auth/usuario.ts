@@ -15,7 +15,7 @@ export const getUsuarioActual = cache(async (): Promise<UsuarioSesion | null> =>
   if (!sesion) return null;
   const u = await prisma.user.findUnique({
     where: { id: sesion.userId },
-    include: { sistemas: { select: { sistemaId: true } } },
+    include: { sistemas: { select: { sistemaId: true } }, unidades: { select: { unidadId: true } } },
   });
   if (!u || !u.activo) return null;
   return {
@@ -24,6 +24,7 @@ export const getUsuarioActual = cache(async (): Promise<UsuarioSesion | null> =>
     email: u.email,
     rol: u.rol,
     sistemaIds: u.sistemas.map((x) => x.sistemaId),
+    unidadIds: u.unidades.map((x) => x.unidadId),
   };
 });
 

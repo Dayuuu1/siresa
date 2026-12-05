@@ -8,35 +8,53 @@ import { param } from "@/lib/acciones";
 import { ESTADOS_REVISION, ETIQUETA_ESTADO_REVISION, etiquetaSistema, listaUnidades } from "@/lib/dominio";
 import { formatFecha } from "@/lib/fechas";
 import { FiltrosPlegables } from "@/components/ui/filtros";
+import { unidadActual } from "@/lib/unidad";
+import { REVISION_PENDIENTE, revisionesDeUnidad } from "@/server/services/anexo-service";
 import { BadgeEstadoRevision, clsBoton, cn, EncabezadoPagina, EnlaceBoton, Tarjeta, Vacio } from "@/components/ui/basicos";
 
 export const metadata: Metadata = { title: "Consolidado de anexos" };
 
 export default async function AnexosPage({ searchParams }: PageProps<"/anexos">) {
-  await requireUsuario();
+  const usuario = await requireUsuario();
+  const unidad = await unidadActual(usuario);
   const sp = await searchParams;
   const sistemaId = Number(param(sp, "sistema")) || null;
   const estado = ESTADOS_REVISION.includes(param(sp, "estado") as EstadoRevision) ? (param(sp, "estado") as EstadoRevision) : null;
   const q = param(sp, "q");
 
-  const where: Prisma.AnexoWhereInput = {
-    // Sin filtro: solo sistemas activos (consolidado vigente). Los inactivos se consultan eligiéndolos.
-    ...(sistemaId ? { sistemaId } : { sistema: { activo: true } }),
-    ...(estado ? { estadoRevision: estado } : {}),
-    ...(q
+  // El estado y el profesional son de la revisión de la UE (sin registro = Pendiente)
+  const filtroEstado: Prisma.AnexoWhereInput | null = !estado
+    ? null
+    : estado === "pendiente"
       ? {
           OR: [
-            { numero: { contains: q } },
-            { titulo: { contains: q, mode: "insensitive" } },
-            { unidadResponsable: { contains: q, mode: "insensitive" } },
-            { unidadesAportan: { contains: q, mode: "insensitive" } },
-            { profesionalAsignado: { contains: q, mode: "insensitive" } },
+            { revisiones: { none: { unidadId: unidad.id } } },
+            { revisiones: { some: { unidadId: unidad.id, estadoRevision: "pendiente" } } },
           ],
         }
-      : {}),
+      : { revisiones: { some: { unidadId: unidad.id, estadoRevision: estado } } };
+  const where: Prisma.AnexoWhereInput = {
+    AND: [
+      // Sin filtro: solo sistemas activos (consolidado vigente). Los inactivos se consultan eligiéndolos.
+      sistemaId ? { sistemaId } : { sistema: { activo: true } },
+      ...(filtroEstado ? [filtroEstado] : []),
+      ...(q
+        ? [
+            {
+              OR: [
+                { numero: { contains: q } },
+                { titulo: { contains: q, mode: "insensitive" as const } },
+                { unidadResponsable: { contains: q, mode: "insensitive" as const } },
+                { unidadesAportan: { contains: q, mode: "insensitive" as const } },
+                { revisiones: { some: { unidadId: unidad.id, profesionalAsignado: { contains: q, mode: "insensitive" as const } } } },
+              ],
+            },
+          ]
+        : []),
+    ],
   };
 
-  const [sistemas, anexos, totalAnexos] = await Promise.all([
+  const [sistemas, anexosBase, totalAnexos, revisiones] = await Promise.all([
     prisma.sistemaAdministrativo.findMany({
       orderBy: [{ activo: "desc" }, { numero: "asc" }],
       select: { id: true, numero: true, nombre: true, activo: true },
@@ -46,18 +64,20 @@ export default async function AnexosPage({ searchParams }: PageProps<"/anexos">)
       orderBy: { orden: "asc" },
       include: {
         sistema: { select: { id: true, numero: true, nombre: true } },
-        inscripciones: { where: { estado: { in: ["confirmado", "pendiente"] } }, select: { estado: true } },
+        inscripciones: { where: { unidadId: unidad.id, estado: { in: ["confirmado", "pendiente"] } }, select: { estado: true } },
       },
     }),
     prisma.anexo.count({ where: { sistema: { activo: true } } }),
+    revisionesDeUnidad(unidad.id),
   ]);
+  const anexos = anexosBase.map((a) => ({ ...a, ...(revisiones.get(a.id) ?? REVISION_PENDIENTE) }));
   const hayFiltros = Boolean(sistemaId || estado || q);
 
   return (
     <>
       <EncabezadoPagina
         titulo="Consolidado de anexos"
-        subtitulo="Formatos RCT – Sección I. La unidad responsable (R) elabora el anexo; las unidades que aportan entregan información."
+        subtitulo={`${unidad.nombre}. La unidad responsable (R) elabora el anexo; las unidades que aportan entregan información.`}
         acciones={
           <EnlaceBoton href="/reportes" variante="secundario">
             <ArrowDownTrayIcon className="size-4" /> Exportar

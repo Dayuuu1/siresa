@@ -6,19 +6,20 @@ import { ErrorNegocio, ErrorNoEncontrado, ErrorPermiso } from "@/lib/errores";
 import { puedeEditarIntegrante, puedeGestionarInscripcion, type Actor } from "@/lib/permisos";
 import type { InscripcionPublicaInput, IntegranteInput } from "@/lib/validacion";
 import { inscripcionDisponible, obtenerConfigInscripcion } from "./configuracion-service";
-import { sistemasDeIntegrante } from "./integrante-service";
+import { ambitosDeIntegrante } from "./integrante-service";
 
 /**
- * Inscripción de integrantes por anexo.
- *  - Formulario público (sin sesión): crea o reutiliza al integrante (por DNI) y deja
- *    cada anexo elegido como «pendiente».
- *  - El administrador / operador del sistema confirma, rechaza o retira.
+ * Inscripción de integrantes por anexo, en una unidad ejecutora.
+ *  - Formulario público (sin sesión, enlace propio de cada UE): crea o reutiliza al integrante
+ *    (por DNI) y deja cada anexo elegido como «pendiente» en esa UE.
+ *  - El administrador / operador de la UE y del sistema confirma, rechaza o retira.
  *  - Cupos referenciales: el número de casilleros del Excel no limita la inscripción.
  */
 
 export type ResultadoInscripcionPublica = {
   integranteId: number;
   nombre: string;
+  unidad: string;
   sistema: string;
   nuevas: string[];
   reactivadas: string[];
@@ -45,6 +46,9 @@ export async function registrarInscripcionPublica(input: InscripcionPublicaInput
   const disponibilidad = inscripcionDisponible(await obtenerConfigInscripcion());
   if (!disponibilidad.disponible) throw new ErrorNegocio(disponibilidad.motivo!, "INSCRIPCION_CERRADA");
 
+  const unidad = await prisma.unidadEjecutora.findFirst({ where: { id: input.unidadId, activo: true } });
+  if (!unidad) throw new ErrorNegocio("La unidad ejecutora no está recibiendo inscripciones.", "UNIDAD_INVALIDA");
+
   const sistema = await prisma.sistemaAdministrativo.findFirst({ where: { id: input.sistemaId, activo: true } });
   if (!sistema) throw new ErrorNegocio("Seleccione un sistema administrativo válido.", "SISTEMA_INVALIDO");
 
@@ -58,7 +62,7 @@ export async function registrarInscripcionPublica(input: InscripcionPublicaInput
   }
 
   const datos = datosPersonales(input);
-  const snapshot = { ...datos, sistemaId: sistema.id, enviadoEn: new Date().toISOString() } as Prisma.InputJsonValue;
+  const snapshot = { ...datos, unidadId: unidad.id, sistemaId: sistema.id, enviadoEn: new Date().toISOString() } as Prisma.InputJsonValue;
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -83,10 +87,17 @@ export async function registrarInscripcionPublica(input: InscripcionPublicaInput
       const yaRegistradas: string[] = [];
 
       for (const anexo of anexos) {
-        const existente = integrante.inscripciones.find((i) => i.anexoId === anexo.id);
+        const existente = integrante.inscripciones.find((i) => i.anexoId === anexo.id && i.unidadId === unidad.id);
         if (!existente) {
           await tx.inscripcion.create({
-            data: { integranteId: integrante.id, anexoId: anexo.id, estado: "pendiente", origen: "formulario", datosEnviados: snapshot },
+            data: {
+              integranteId: integrante.id,
+              anexoId: anexo.id,
+              unidadId: unidad.id,
+              estado: "pendiente",
+              origen: "formulario",
+              datosEnviados: snapshot,
+            },
           });
           nuevas.push(anexo.numero);
         } else if (existente.estado === "rechazado" || existente.estado === "retirado") {
@@ -110,14 +121,15 @@ export async function registrarInscripcionPublica(input: InscripcionPublicaInput
           subjectType: "Integrante",
           subjectId: integrante.id,
           causerId: null,
-          description: `Inscripción por formulario: DNI ${datos.dni} – ${nombreCompleto(datos)} en anexo(s) ${[...nuevas, ...reactivadas].join(", ")}`,
-          properties: { attributes: { ...datos, anexos: [...nuevas, ...reactivadas] } },
+          description: `Inscripción por formulario (${unidad.nombreCorto}): DNI ${datos.dni} – ${nombreCompleto(datos)} en anexo(s) ${[...nuevas, ...reactivadas].join(", ")}`,
+          properties: { attributes: { ...datos, unidad: unidad.nombreCorto, anexos: [...nuevas, ...reactivadas] } },
         });
       }
 
       return {
         integranteId: integrante.id,
         nombre: nombreCompleto(datos),
+        unidad: unidad.nombre,
         sistema: sistema.nombre,
         nuevas,
         reactivadas,
@@ -135,7 +147,7 @@ export async function registrarInscripcionPublica(input: InscripcionPublicaInput
 
 // ─── Gestión (administrador / operador del sistema) ────────────────────────────
 async function cargarInscripcion(id: number) {
-  const ins = await prisma.inscripcion.findUnique({ where: { id }, include: { anexo: true, integrante: true } });
+  const ins = await prisma.inscripcion.findUnique({ where: { id }, include: { anexo: true, integrante: true, unidad: true } });
   if (!ins) throw new ErrorNoEncontrado("La inscripción no existe.");
   return ins;
 }
@@ -148,7 +160,9 @@ async function cambiarEstado(
   motivo: string | null,
 ) {
   const ins = await cargarInscripcion(id);
-  if (!puedeGestionarInscripcion(actor, ins.anexo)) throw new ErrorPermiso("No gestiona el sistema de este anexo.");
+  if (!puedeGestionarInscripcion(actor, { sistemaId: ins.anexo.sistemaId, unidadId: ins.unidadId })) {
+    throw new ErrorPermiso("No gestiona este sistema en esta unidad ejecutora.");
+  }
   if (!permitidosDesde.includes(ins.estado)) {
     throw new ErrorNegocio(
       `No se puede pasar de «${ETIQUETA_ESTADO_INSCRIPCION[ins.estado]}» a «${ETIQUETA_ESTADO_INSCRIPCION[estado]}».`,
@@ -165,7 +179,7 @@ async function cambiarEstado(
       subjectType: SUBJECT,
       subjectId: id,
       causerId: actor.id,
-      description: `${ETIQUETA_ESTADO_INSCRIPCION[estado]}: ${nombreCompleto(ins.integrante)} (DNI ${ins.integrante.dni}) en el anexo ${ins.anexo.numero}`,
+      description: `${ETIQUETA_ESTADO_INSCRIPCION[estado]}: ${nombreCompleto(ins.integrante)} (DNI ${ins.integrante.dni}) en el anexo ${ins.anexo.numero} (${ins.unidad.nombreCorto})`,
       properties: { old: { estado: ins.estado }, attributes: { estado, motivo } },
     });
     return actualizada;
@@ -204,15 +218,21 @@ export async function confirmarVarias(actor: Actor, ids: number[]) {
 }
 
 /** Registro directo por la comisión (queda confirmado). */
-export async function inscribirManual(actor: Actor, input: { integrante: IntegranteInput; anexoId: number }) {
-  const anexo = await prisma.anexo.findUnique({ where: { id: input.anexoId } });
+export async function inscribirManual(actor: Actor, input: { integrante: IntegranteInput; anexoId: number; unidadId: number }) {
+  const [anexo, unidad] = await Promise.all([
+    prisma.anexo.findUnique({ where: { id: input.anexoId } }),
+    prisma.unidadEjecutora.findUnique({ where: { id: input.unidadId } }),
+  ]);
   if (!anexo) throw new ErrorNoEncontrado("El anexo no existe.");
-  if (!puedeGestionarInscripcion(actor, anexo)) throw new ErrorPermiso("No gestiona el sistema de este anexo.");
+  if (!unidad) throw new ErrorNoEncontrado("La unidad ejecutora no existe.");
+  if (!puedeGestionarInscripcion(actor, { sistemaId: anexo.sistemaId, unidadId: unidad.id })) {
+    throw new ErrorPermiso("No gestiona este sistema en esta unidad ejecutora.");
+  }
 
   const datos = datosPersonales(input.integrante);
   const existente = await prisma.integrante.findUnique({ where: { dni: datos.dni } });
-  // Si ya existe y está en sistemas que el operador no gestiona, se le inscribe sin modificar sus datos.
-  const puedeActualizarDatos = !existente || puedeEditarIntegrante(actor, await sistemasDeIntegrante(existente.id));
+  // Si ya existe y está en ámbitos que el operador no gestiona, se le inscribe sin modificar sus datos.
+  const puedeActualizarDatos = !existente || puedeEditarIntegrante(actor, await ambitosDeIntegrante(existente.id));
 
   return prisma.$transaction(async (tx) => {
     const integrante = existente
@@ -222,10 +242,13 @@ export async function inscribirManual(actor: Actor, input: { integrante: Integra
       : await tx.integrante.create({ data: datos });
 
     const previa = await tx.inscripcion.findUnique({
-      where: { integranteId_anexoId: { integranteId: integrante.id, anexoId: anexo.id } },
+      where: { integranteId_anexoId_unidadId: { integranteId: integrante.id, anexoId: anexo.id, unidadId: unidad.id } },
     });
     if (previa?.estado === "confirmado") {
-      throw new ErrorNegocio(`${nombreCompleto(integrante)} ya es integrante confirmado del anexo ${anexo.numero}.`, "DUPLICADO");
+      throw new ErrorNegocio(
+        `${nombreCompleto(integrante)} ya es integrante confirmado del anexo ${anexo.numero} en ${unidad.nombreCorto}.`,
+        "DUPLICADO",
+      );
     }
     const ins = previa
       ? await tx.inscripcion.update({
@@ -236,6 +259,7 @@ export async function inscribirManual(actor: Actor, input: { integrante: Integra
           data: {
             integranteId: integrante.id,
             anexoId: anexo.id,
+            unidadId: unidad.id,
             estado: "confirmado",
             origen: "manual",
             revisadoPorId: actor.id,
@@ -247,8 +271,8 @@ export async function inscribirManual(actor: Actor, input: { integrante: Integra
       subjectType: SUBJECT,
       subjectId: ins.id,
       causerId: actor.id,
-      description: `Registró a ${nombreCompleto(integrante)} (DNI ${integrante.dni}) como integrante del anexo ${anexo.numero}`,
-      properties: { attributes: { ...datos, anexo: anexo.numero, estado: "confirmado" } },
+      description: `Registró a ${nombreCompleto(integrante)} (DNI ${integrante.dni}) como integrante del anexo ${anexo.numero} (${unidad.nombreCorto})`,
+      properties: { attributes: { ...datos, anexo: anexo.numero, unidad: unidad.nombreCorto, estado: "confirmado" } },
     });
     return ins;
   });

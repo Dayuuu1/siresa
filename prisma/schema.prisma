@@ -1,14 +1,15 @@
 // SIRESA — Rendición de Cuentas y Transferencia (RCT) · Sección I: Sistemas Administrativos
 // GOBIERNO REGIONAL MADRE DE DIOS
 //
-// Modelo:  sistemas administrativos → anexos → integrantes inscritos (formulario público)
-//          + responsables de cada sistema ante la Contraloría (con historial)
-//          Consolidado V.2: 7 sistemas activos (02 a 08) y 25 anexos. Los sistemas que
-//          salieron del consolidado quedan inactivos (se conservan anexos e inscripciones).
+// Modelo:  unidades ejecutoras (Sede Central, Salud, Educación…) × catálogo común de
+//          sistemas administrativos → anexos. Cada unidad ejecutora tiene su propio avance de
+//          revisión, sus integrantes inscritos (enlace público propio) y sus responsables ante
+//          la Contraloría (con historial).
+//          Consolidado V.2: 7 sistemas activos (02 a 08) y 25 anexos por unidad ejecutora.
 //
 // Las migraciones agregan a mano (SQL) restricciones que Prisma no modela:
-//   - índice único parcial: 1 responsable principal vigente por sistema
-//   - índice único parcial: 1 asignación vigente por persona y sistema
+//   - índice único parcial: 1 responsable principal vigente por unidad ejecutora y sistema
+//   - índice único parcial: 1 asignación vigente por persona, unidad ejecutora y sistema
 //   - CHECK de formatos (código Contraloría, DNI, celular, cupos, slug del enlace)
 
 generator client {
@@ -63,8 +64,6 @@ model SistemaAdministrativo {
   unidadResponsable String   @map("unidad_responsable") @db.VarChar(250)
   dependeDe         String?  @map("depende_de") @db.VarChar(100)
   icono             String   @db.VarChar(60)
-  /// Enlace propio de inscripción: /inscripcion/{slug}. Ej. "tesoreria"
-  slug              String   @unique @db.VarChar(60)
   /// Enlace al formato de anexos del sistema (Google Drive, etc.)
   enlaceFormato     String?  @map("enlace_formato") @db.VarChar(500)
   /// Inactivo: no aparece en el formulario, el resumen ni los reportes (conserva su historial)
@@ -79,7 +78,57 @@ model SistemaAdministrativo {
   @@map("sistemas_administrativos")
 }
 
-/// Anexo RCT (hoja «Consolidado»): 33 en total.
+/// Unidad ejecutora del pliego (Sede Central, Salud, Educación…). Cada una elabora sus propios
+/// anexos de los 7 sistemas, con su equipo, su revisión y sus responsables, y tiene su enlace
+/// público de inscripción: /inscripcion/{slug}.
+model UnidadEjecutora {
+  id           Int      @id @default(autoincrement())
+  orden        Int      @unique @db.SmallInt
+  /// N.° de la UE o secuencia SIAF, como figura en los formatos (ej. "877"). Opcional.
+  codigo       String?  @db.VarChar(10)
+  /// Nombre oficial. Ej. "DIRECCIÓN REGIONAL DE SALUD MADRE DE DIOS"
+  nombre       String   @db.VarChar(200)
+  /// Nombre corto para listas y menús. Ej. "Salud"
+  nombreCorto  String   @map("nombre_corto") @db.VarChar(80)
+  slug         String   @unique @db.VarChar(60)
+  /// Titular de la UE (bloque «B. Datos de la unidad ejecutora» de los formatos)
+  titular      String?  @db.VarChar(150)
+  cargoTitular String?  @map("cargo_titular") @db.VarChar(150)
+  activo       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  revisiones    RevisionAnexo[]
+  inscripciones Inscripcion[]
+  responsables  Responsable[]
+  usuarios      UserUnidad[]
+
+  @@map("unidades_ejecutoras")
+}
+
+/// Avance de revisión de un anexo en una unidad ejecutora (columnas «Estado de revisión»,
+/// «Profesional asignado», «Fecha de revisión» y «Observaciones» del Consolidado).
+/// Sin registro = Pendiente.
+model RevisionAnexo {
+  id                  Int            @id @default(autoincrement())
+  unidadId            Int            @map("unidad_id")
+  anexoId             Int            @map("anexo_id")
+  estadoRevision      EstadoRevision @default(pendiente) @map("estado_revision")
+  profesionalAsignado String?        @map("profesional_asignado") @db.VarChar(200)
+  fechaRevision       DateTime?      @map("fecha_revision") @db.Date
+  observaciones       String?        @db.Text
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+
+  unidad UnidadEjecutora @relation(fields: [unidadId], references: [id], onDelete: Restrict)
+  anexo  Anexo           @relation(fields: [anexoId], references: [id], onDelete: Restrict)
+
+  @@unique([unidadId, anexoId])
+  @@index([anexoId])
+  @@map("revisiones_anexo")
+}
+
+/// Anexo RCT (hoja «Consolidado»). Catálogo común a todas las unidades ejecutoras.
 model Anexo {
   id                  Int            @id @default(autoincrement())
   sistemaId           Int            @map("sistema_id")
@@ -97,15 +146,12 @@ model Anexo {
   criterioAsignacion  String?        @map("criterio_asignacion") @db.Text
   /// Casilleros de la hoja «Registro de integrantes» (referencial, no limita)
   cuposReferencia     Int            @default(1) @map("cupos_referencia") @db.SmallInt
-  estadoRevision      EstadoRevision @default(pendiente) @map("estado_revision")
-  profesionalAsignado String?        @map("profesional_asignado") @db.VarChar(200)
-  fechaRevision       DateTime?      @map("fecha_revision") @db.Date
-  observaciones       String?        @db.Text
   createdAt           DateTime       @default(now()) @map("created_at")
   updatedAt           DateTime       @updatedAt @map("updated_at")
 
   sistema       SistemaAdministrativo @relation(fields: [sistemaId], references: [id], onDelete: Restrict)
   inscripciones Inscripcion[]
+  revisiones    RevisionAnexo[]
 
   @@index([sistemaId, orden])
   @@map("anexos")
@@ -131,11 +177,12 @@ model Integrante {
   @@map("integrantes")
 }
 
-/// Integrante × anexo. Las del formulario público entran como «pendiente».
+/// Integrante × anexo × unidad ejecutora. Las del formulario público entran como «pendiente».
 model Inscripcion {
   id            Int               @id @default(autoincrement())
   integranteId  Int               @map("integrante_id")
   anexoId       Int               @map("anexo_id")
+  unidadId      Int               @map("unidad_id")
   estado        EstadoInscripcion @default(pendiente)
   /// formulario | manual
   origen        String            @default("formulario") @db.VarChar(20)
@@ -148,12 +195,14 @@ model Inscripcion {
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @updatedAt @map("updated_at")
 
-  integrante  Integrante @relation(fields: [integranteId], references: [id], onDelete: Cascade)
-  anexo       Anexo      @relation(fields: [anexoId], references: [id], onDelete: Restrict)
-  revisadoPor User?      @relation(fields: [revisadoPorId], references: [id], onDelete: SetNull)
+  integrante  Integrante      @relation(fields: [integranteId], references: [id], onDelete: Cascade)
+  anexo       Anexo           @relation(fields: [anexoId], references: [id], onDelete: Restrict)
+  unidad      UnidadEjecutora @relation(fields: [unidadId], references: [id], onDelete: Restrict)
+  revisadoPor User?           @relation(fields: [revisadoPorId], references: [id], onDelete: SetNull)
 
-  @@unique([integranteId, anexoId])
+  @@unique([integranteId, anexoId, unidadId])
   @@index([anexoId, estado])
+  @@index([unidadId, estado])
   @@index([estado, createdAt])
   @@map("inscripciones")
 }
@@ -179,9 +228,10 @@ model Persona {
   @@map("personas")
 }
 
-/// Asignación persona × sistema. No se elimina: se da de baja (historial).
+/// Asignación persona × sistema en una unidad ejecutora. No se elimina: se da de baja (historial).
 model Responsable {
   id                   Int           @id @default(autoincrement())
+  unidadId             Int           @map("unidad_id")
   sistemaId            Int           @map("sistema_id")
   personaId            Int           @map("persona_id")
   rol                  RolAsignacion
@@ -195,11 +245,12 @@ model Responsable {
   createdAt            DateTime      @default(now()) @map("created_at")
   updatedAt            DateTime      @updatedAt @map("updated_at")
 
+  unidad        UnidadEjecutora       @relation(fields: [unidadId], references: [id], onDelete: Restrict)
   sistema       SistemaAdministrativo @relation(fields: [sistemaId], references: [id], onDelete: Restrict)
   persona       Persona               @relation(fields: [personaId], references: [id], onDelete: Restrict)
   registradoPor User                  @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
 
-  @@index([sistemaId, fechaFin])
+  @@index([unidadId, sistemaId, fechaFin])
   @@index([personaId, fechaFin])
   @@map("responsables_sistema")
 }
@@ -216,6 +267,7 @@ model User {
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
   sistemas                UserSistema[]
+  unidades                UserUnidad[]
   responsablesRegistrados Responsable[]
   inscripcionesRevisadas  Inscripcion[]
   actividades             Actividad[]
@@ -223,7 +275,7 @@ model User {
   @@map("users")
 }
 
-/// Sistemas que gestiona un usuario con rol `operador`.
+/// Sistemas que gestiona un usuario con rol `operador` (en sus unidades ejecutoras).
 model UserSistema {
   userId    Int @map("user_id")
   sistemaId Int @map("sistema_id")
@@ -233,6 +285,18 @@ model UserSistema {
 
   @@id([userId, sistemaId])
   @@map("user_sistema")
+}
+
+/// Unidades ejecutoras que gestiona un usuario con rol `operador`.
+model UserUnidad {
+  userId   Int @map("user_id")
+  unidadId Int @map("unidad_id")
+
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unidad UnidadEjecutora @relation(fields: [unidadId], references: [id], onDelete: Cascade)
+
+  @@id([userId, unidadId])
+  @@map("user_unidad")
 }
 
 /// Parámetros editables (inscripción abierta, fecha de cierre, etc.)

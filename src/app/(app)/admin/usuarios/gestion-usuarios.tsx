@@ -19,9 +19,11 @@ export type UsuarioFila = {
   activo: boolean;
   ultimoAcceso: Date | null;
   sistemaIds: number[];
+  unidadIds: number[];
 };
 
 export type SistemaOpcion = { id: number; numero: number; nombre: string };
+export type UnidadOpcion = { id: number; nombreCorto: string };
 
 const TONO_ROL: Record<RolUsuario, TonoChip> = {
   administrador: "marca",
@@ -31,19 +33,22 @@ const TONO_ROL: Record<RolUsuario, TonoChip> = {
 
 const DESCRIPCION_ROL: Record<RolUsuario, string> = {
   administrador: "Acceso total: usuarios, catálogo, configuración, auditoría y todos los sistemas.",
-  operador: "Gestiona revisión de anexos, inscripciones y responsables solo de los sistemas asignados.",
+  operador: "Gestiona revisión de anexos, inscripciones y responsables solo en las unidades ejecutoras y sistemas asignados.",
   consulta: "Solo lectura y exportación de reportes.",
 };
 
 export function GestionUsuarios({
   usuarios,
   sistemas,
+  unidades,
   actorId,
 }: {
   usuarios: UsuarioFila[];
   sistemas: SistemaOpcion[];
+  unidades: UnidadOpcion[];
   actorId: number;
 }) {
+  const nombreUnidad = (id: number) => unidades.find((x) => x.id === id)?.nombreCorto ?? `#${id}`;
   const [editando, setEditando] = useState<UsuarioFila | "nuevo" | null>(null);
   const nombreSistema = (id: number) => {
     const s = sistemas.find((x) => x.id === id);
@@ -71,7 +76,7 @@ export function GestionUsuarios({
                 <th>Nombre</th>
                 <th>Correo</th>
                 <th>Rol</th>
-                <th>Sistemas asignados</th>
+                <th>Unidades ejecutoras y sistemas</th>
                 <th>Estado</th>
                 <th>Último acceso</th>
                 <th className="text-right">Acciones</th>
@@ -95,16 +100,25 @@ export function GestionUsuarios({
                       <Chip tono={TONO_ROL[u.rol]}>{ETIQUETA_ROL_USUARIO[u.rol]}</Chip>
                     </span>
                   </td>
-                  <td data-label="Sistemas" className="max-w-xs">
+                  <td data-label="Gestiona" className="max-w-xs">
                     {u.rol === "operador" ? (
-                      u.sistemaIds.length ? (
-                        <div className="flex flex-wrap gap-1">
-                          {u.sistemaIds.map((id) => (
-                            <Chip key={id}>{nombreSistema(id)}</Chip>
-                          ))}
+                      u.sistemaIds.length && u.unidadIds.length ? (
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap gap-1">
+                            {u.unidadIds.map((id) => (
+                              <Chip key={`u${id}`} tono="marca">
+                                {nombreUnidad(id)}
+                              </Chip>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {u.sistemaIds.map((id) => (
+                              <Chip key={id}>{nombreSistema(id)}</Chip>
+                            ))}
+                          </div>
                         </div>
                       ) : (
-                        <span className="text-xs text-amber-700">Sin sistemas: no podrá modificar datos</span>
+                        <span className="text-xs text-amber-700">Sin unidad ejecutora o sistema: no podrá modificar datos</span>
                       )
                     ) : (
                       <span className="text-xs text-slate-500">{u.rol === "administrador" ? "Todos" : "Solo lectura"}</span>
@@ -147,6 +161,7 @@ export function GestionUsuarios({
             key={editando === "nuevo" ? "nuevo" : editando.id}
             usuario={editando === "nuevo" ? null : editando}
             sistemas={sistemas}
+            unidades={unidades}
             esUstedMismo={editando !== "nuevo" && editando.id === actorId}
             onListo={() => setEditando(null)}
           />
@@ -159,11 +174,13 @@ export function GestionUsuarios({
 function FormularioUsuario({
   usuario,
   sistemas,
+  unidades,
   esUstedMismo,
   onListo,
 }: {
   usuario: UsuarioFila | null;
   sistemas: SistemaOpcion[];
+  unidades: UnidadOpcion[];
   esUstedMismo: boolean;
   onListo: () => void;
 }) {
@@ -259,7 +276,22 @@ function FormularioUsuario({
 
       {rol === "operador" && (
         <fieldset className="rounded-lg border border-slate-200 p-3">
-          <legend className="px-1 text-sm font-medium text-slate-700">Sistemas que gestiona</legend>
+          <legend className="px-1 text-sm font-medium text-slate-700">Unidades ejecutoras que gestiona</legend>
+          {errores.unidadIds && <p className="mb-2 text-xs text-red-600">{errores.unidadIds}</p>}
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {unidades.map((u) => (
+              <label key={u.id} className="flex items-start gap-2 rounded px-1 py-0.5 text-sm hover:bg-slate-50">
+                <input type="checkbox" name="unidadIds" value={u.id} defaultChecked={usuario?.unidadIds.includes(u.id)} className="mt-0.5" />
+                <span>{u.nombreCorto}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {rol === "operador" && (
+        <fieldset className="rounded-lg border border-slate-200 p-3">
+          <legend className="px-1 text-sm font-medium text-slate-700">Sistemas que gestiona (en esas unidades ejecutoras)</legend>
           {errores.sistemaIds && <p className="mb-2 text-xs text-red-600">{errores.sistemaIds}</p>}
           <div className="grid gap-1.5 sm:grid-cols-2">
             {sistemas.map((s) => (

@@ -1,12 +1,11 @@
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { etiquetaSistema } from "@/lib/dominio";
 import type { SistemaFormulario } from "./formulario-inscripcion";
 
-/** Sistemas activos con anexos para el formulario público (todos o el de un enlace propio). */
-export async function cargarSistemasFormulario(where: Prisma.SistemaAdministrativoWhereInput = {}): Promise<SistemaFormulario[]> {
+/** Sistemas activos con sus anexos para el formulario de una unidad ejecutora (con sus inscritos en esa UE). */
+export async function cargarSistemasFormulario(unidadId: number): Promise<SistemaFormulario[]> {
   const sistemas = await prisma.sistemaAdministrativo.findMany({
-    where: { ...where, activo: true },
+    where: { activo: true },
     orderBy: { numero: "asc" },
     include: {
       anexos: {
@@ -17,7 +16,7 @@ export async function cargarSistemasFormulario(where: Prisma.SistemaAdministrati
           titulo: true,
           unidadResponsable: true,
           inscripciones: {
-            where: { estado: { in: ["pendiente", "confirmado"] } },
+            where: { unidadId, estado: { in: ["pendiente", "confirmado"] } },
             select: { id: true, integranteId: true, integrante: { select: { nombres: true, apellidos: true } } },
             orderBy: { integrante: { apellidos: "asc" } },
           },

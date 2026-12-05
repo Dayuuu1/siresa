@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useTransition } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRightStartOnRectangleIcon,
   Bars3Icon,
+  BuildingOffice2Icon,
   BuildingLibraryIcon,
   Cog6ToothIcon,
   DocumentChartBarIcon,
@@ -18,6 +19,7 @@ import {
 import { DocumentCheckIcon } from "@heroicons/react/24/solid";
 import { cn } from "@/components/ui/basicos";
 import { cerrarSesion } from "@/app/login/actions";
+import { cambiarUnidadAction } from "@/app/(app)/ue/actions";
 
 const ICONOS = {
   resumen: Squares2X2Icon,
@@ -31,6 +33,7 @@ const ICONOS = {
 
 export type ItemNav = { href: string; texto: string; icono: keyof typeof ICONOS; contador?: number; grupo?: "gestion" };
 type UsuarioNav = { nombre: string; rol: string };
+export type UnidadNav = { slug: string; nombreCorto: string; nombre: string };
 
 function iniciales(nombre: string) {
   const partes = nombre.trim().split(/\s+/);
@@ -51,8 +54,56 @@ function Marca() {
   );
 }
 
+/**
+ * Unidad ejecutora de trabajo: las páginas muestran los datos de la UE elegida.
+ * Al cambiarla se guarda la elección y la página actual se vuelve a mostrar con esa UE.
+ */
+function SelectorUnidad({ unidades, actual }: { unidades: UnidadNav[]; actual: UnidadNav }) {
+  const router = useRouter();
+  const [cambiando, iniciar] = useTransition();
+  const cambiar = (slug: string) =>
+    iniciar(async () => {
+      if (await cambiarUnidadAction(slug)) router.refresh();
+    });
+  return (
+    <div className="border-b border-slate-200 px-3 py-3">
+      <label htmlFor="selector-ue" className="mb-1.5 flex items-center gap-1.5 px-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+        <BuildingOffice2Icon className="size-3.5" aria-hidden />
+        Unidad ejecutora
+      </label>
+      <select
+        id="selector-ue"
+        value={actual.slug}
+        title={actual.nombre}
+        onChange={(e) => cambiar(e.target.value)}
+        disabled={cambiando}
+        aria-busy={cambiando}
+        className="campo min-h-9 py-1.5 text-sm font-medium disabled:opacity-60"
+      >
+        {unidades.map((u) => (
+          <option key={u.slug} value={u.slug}>
+            {u.nombreCorto}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /** Contenido del menú lateral (escritorio) y del cajón (teléfonos y tabletas). */
-function Menu({ items, usuario, onNavegar }: { items: ItemNav[]; usuario: UsuarioNav; onNavegar?: () => void }) {
+function Menu({
+  items,
+  usuario,
+  unidades,
+  unidadActual,
+  onNavegar,
+}: {
+  items: ItemNav[];
+  usuario: UsuarioNav;
+  unidades: UnidadNav[];
+  unidadActual: UnidadNav;
+  onNavegar?: () => void;
+}) {
   const pathname = usePathname();
   const activo = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
   const principales = items.filter((i) => !i.grupo);
@@ -90,6 +141,7 @@ function Menu({ items, usuario, onNavegar }: { items: ItemNav[]; usuario: Usuari
       <div className="flex h-16 shrink-0 items-center border-b border-slate-200 px-5">
         <Marca />
       </div>
+      <SelectorUnidad unidades={unidades} actual={unidadActual} />
       <nav aria-label="Principal" className="flex-1 overflow-y-auto px-3 py-4">
         <ul className="space-y-0.5">{principales.map(enlace)}</ul>
         {gestion.length > 0 && (
@@ -129,7 +181,19 @@ function Menu({ items, usuario, onNavegar }: { items: ItemNav[]; usuario: Usuari
  * Marco de la aplicación: menú lateral fijo desde lg; en pantallas menores, barra superior
  * con botón que abre el menú como cajón lateral.
  */
-export function MarcoApp({ items, usuario, children }: { items: ItemNav[]; usuario: UsuarioNav; children: React.ReactNode }) {
+export function MarcoApp({
+  items,
+  usuario,
+  unidades,
+  unidadActual,
+  children,
+}: {
+  items: ItemNav[];
+  usuario: UsuarioNav;
+  unidades: UnidadNav[];
+  unidadActual: UnidadNav;
+  children: React.ReactNode;
+}) {
   const cajon = useRef<HTMLDialogElement>(null);
   const cerrar = () => cajon.current?.close();
   const pendientes = items.reduce((n, i) => n + (i.contador ?? 0), 0);
@@ -137,7 +201,7 @@ export function MarcoApp({ items, usuario, children }: { items: ItemNav[]; usuar
   return (
     <div className="min-h-screen">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white lg:block no-imprimir">
-        <Menu items={items} usuario={usuario} />
+        <Menu items={items} usuario={usuario} unidades={unidades} unidadActual={unidadActual} />
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:hidden no-imprimir">
@@ -151,7 +215,10 @@ export function MarcoApp({ items, usuario, children }: { items: ItemNav[]; usuar
           {pendientes > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primario ring-2 ring-white" aria-hidden />}
         </button>
         <Marca />
-        <span className="ml-auto grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600" title={usuario.nombre}>
+        <span className="ml-auto hidden max-w-36 truncate rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 sm:inline" title={unidadActual.nombre}>
+          {unidadActual.nombreCorto}
+        </span>
+        <span className="ml-auto grid size-8 sm:ml-2 shrink-0 place-items-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600" title={usuario.nombre}>
           {iniciales(usuario.nombre)}
         </span>
       </header>
@@ -170,7 +237,7 @@ export function MarcoApp({ items, usuario, children }: { items: ItemNav[]; usuar
         >
           <XMarkIcon className="size-5" />
         </button>
-        <Menu items={items} usuario={usuario} onNavegar={cerrar} />
+        <Menu items={items} usuario={usuario} unidades={unidades} unidadActual={unidadActual} onNavegar={cerrar} />
       </dialog>
 
       <div className="lg:pl-64 print:pl-0">

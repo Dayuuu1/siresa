@@ -24,6 +24,16 @@ async function sistemasValidos(datos: UsuarioInput): Promise<number[]> {
   return ids;
 }
 
+/** Las unidades ejecutoras asignadas solo aplican al rol operador. */
+async function unidadesValidas(datos: UsuarioInput): Promise<number[]> {
+  if (datos.rol !== "operador") return [];
+  const ids = [...new Set(datos.unidadIds)].sort((a, b) => a - b);
+  if (ids.length === 0) return [];
+  const existentes = await prisma.unidadEjecutora.count({ where: { id: { in: ids } } });
+  if (existentes !== ids.length) throw new ErrorNegocio("Una o más unidades ejecutoras seleccionadas no existen.", "UNIDAD_INVALIDA");
+  return ids;
+}
+
 async function validarCorreoUnico(email: string, excluirId?: number) {
   const otro = await prisma.user.findUnique({ where: { email } });
   if (otro && otro.id !== excluirId) {
@@ -49,6 +59,7 @@ export async function crearUsuario(actor: Actor, datos: UsuarioInput) {
   }
   await validarCorreoUnico(datos.email);
   const sistemaIds = await sistemasValidos(datos);
+  const unidadIds = await unidadesValidas(datos);
   const hash = await bcrypt.hash(datos.password, RONDAS_BCRYPT);
 
   try {
@@ -61,6 +72,7 @@ export async function crearUsuario(actor: Actor, datos: UsuarioInput) {
           rol: datos.rol,
           activo: datos.activo,
           sistemas: { create: sistemaIds.map((sistemaId) => ({ sistemaId })) },
+          unidades: { create: unidadIds.map((unidadId) => ({ unidadId })) },
         },
       });
       await registrarActividad(tx, {
@@ -70,7 +82,7 @@ export async function crearUsuario(actor: Actor, datos: UsuarioInput) {
         causerId: actor.id,
         description: `Creó el usuario ${usuario.email} (${ETIQUETA_ROL_USUARIO[usuario.rol]})`,
         properties: {
-          attributes: { name: usuario.name, email: usuario.email, rol: usuario.rol, activo: usuario.activo, sistemaIds },
+          attributes: { name: usuario.name, email: usuario.email, rol: usuario.rol, activo: usuario.activo, sistemaIds, unidadIds },
         },
       });
       return usuario;
@@ -82,7 +94,7 @@ export async function crearUsuario(actor: Actor, datos: UsuarioInput) {
 
 export async function actualizarUsuario(actor: Actor, userId: number, datos: UsuarioInput) {
   exigirAdmin(actor);
-  const actual = await prisma.user.findUnique({ where: { id: userId }, include: { sistemas: true } });
+  const actual = await prisma.user.findUnique({ where: { id: userId }, include: { sistemas: true, unidades: true } });
   if (!actual) throw new ErrorNoEncontrado("El usuario no existe.");
 
   if (userId === actor.id) {
@@ -93,6 +105,7 @@ export async function actualizarUsuario(actor: Actor, userId: number, datos: Usu
   }
   await validarCorreoUnico(datos.email, userId);
   const sistemaIds = await sistemasValidos(datos);
+  const unidadIds = await unidadesValidas(datos);
   const hash = datos.password ? await bcrypt.hash(datos.password, RONDAS_BCRYPT) : null;
 
   try {
@@ -117,6 +130,10 @@ export async function actualizarUsuario(actor: Actor, userId: number, datos: Usu
       if (sistemaIds.length) {
         await tx.userSistema.createMany({ data: sistemaIds.map((sistemaId) => ({ userId, sistemaId })) });
       }
+      await tx.userUnidad.deleteMany({ where: { userId } });
+      if (unidadIds.length) {
+        await tx.userUnidad.createMany({ data: unidadIds.map((unidadId) => ({ userId, unidadId })) });
+      }
 
       const antes = {
         name: actual.name,
@@ -124,9 +141,10 @@ export async function actualizarUsuario(actor: Actor, userId: number, datos: Usu
         rol: actual.rol,
         activo: actual.activo,
         sistemaIds: actual.sistemas.map((s) => s.sistemaId).sort((a, b) => a - b),
+        unidadIds: actual.unidades.map((u) => u.unidadId).sort((a, b) => a - b),
       };
-      const despues = { name: usuario.name, email: usuario.email, rol: usuario.rol, activo: usuario.activo, sistemaIds };
-      const cambios = diferencias(antes, despues, ["name", "email", "rol", "activo", "sistemaIds"]);
+      const despues = { name: usuario.name, email: usuario.email, rol: usuario.rol, activo: usuario.activo, sistemaIds, unidadIds };
+      const cambios = diferencias(antes, despues, ["name", "email", "rol", "activo", "sistemaIds", "unidadIds"]);
       if (cambios || hash) {
         await registrarActividad(tx, {
           event: "updated",

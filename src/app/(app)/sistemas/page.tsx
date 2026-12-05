@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronRightIcon } from "@heroicons/react/20/solid";
 import { requireUsuario } from "@/lib/auth/usuario";
 import { formatPorcentaje } from "@/lib/dominio";
+import { unidadActual } from "@/lib/unidad";
 import { obtenerResumen } from "@/server/queries/resumen";
 import { BadgeRol, BarraProgreso, EncabezadoPagina } from "@/components/ui/basicos";
 import { IconoSistema } from "@/components/ui/icono-sistema";
@@ -10,14 +11,15 @@ import { IconoSistema } from "@/components/ui/icono-sistema";
 export const metadata: Metadata = { title: "Sistemas administrativos" };
 
 export default async function SistemasPage() {
-  await requireUsuario();
-  const { filas } = await obtenerResumen();
+  const usuario = await requireUsuario();
+  const unidad = await unidadActual(usuario);
+  const { filas } = await obtenerResumen(unidad.id);
 
   return (
     <>
       <EncabezadoPagina
         titulo="Sistemas administrativos"
-        subtitulo="Avance de revisión de anexos, integrantes y responsable de cada sistema ante la Contraloría."
+        subtitulo={`${unidad.nombre}: avance de revisión de anexos, integrantes y responsable de cada sistema ante la Contraloría.`}
       />
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
         {filas.map((f) => (

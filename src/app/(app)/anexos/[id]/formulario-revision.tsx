@@ -11,10 +11,12 @@ import { guardarRevisionAction } from "../actions";
 /** Columnas de avance del Consolidado (amarillas en el Excel). */
 export function FormularioRevision({
   anexoId,
+  unidadId,
   inicial,
   sugerencias,
 }: {
   anexoId: number;
+  unidadId: number;
   inicial: { estadoRevision: EstadoRevision; profesionalAsignado: string; fechaRevision: string; observaciones: string };
   sugerencias: string[];
 }) {
@@ -26,7 +28,7 @@ export function FormularioRevision({
   const enviar = (fd: FormData) => {
     const datos = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v)]));
     iniciar(async () => {
-      const r = await guardarRevisionAction({ ...datos, anexoId: String(anexoId) });
+      const r = await guardarRevisionAction({ ...datos, anexoId: String(anexoId), unidadId: String(unidadId) });
       setErrores(!r.ok ? (r.campos ?? {}) : {});
       notificar(r);
     });

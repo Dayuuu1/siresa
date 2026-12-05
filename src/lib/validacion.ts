@@ -65,6 +65,7 @@ const rolAsignacionSchema = z.enum(ROLES_ASIGNACION, { error: "Seleccione un rol
 const resolucionPrincipalSchema = z.preprocess(vacioAUndefined, z.enum(["baja", "alterno"]).optional());
 
 export const responsableSchema = z.object({
+  unidadId: idSchema,
   sistemaId: idSchema,
   personaId: z.coerce.number({ error: "Seleccione una persona." }).int().positive("Seleccione una persona."),
   rol: rolAsignacionSchema,
@@ -103,6 +104,7 @@ export const designacionSchema = z.object({
 // ─── Anexos: revisión ──────────────────────────────────────────────────────────
 export const revisionSchema = z.object({
   anexoId: idSchema,
+  unidadId: idSchema,
   estadoRevision: z.enum(ESTADOS_REVISION, { error: "Seleccione un estado de revisión válido." }),
   profesionalAsignado: textoOpcional(200, "Profesional asignado"),
   fechaRevision: z
@@ -143,6 +145,7 @@ export const integranteSchema = z.object({
 export type IntegranteInput = z.output<typeof integranteSchema>;
 
 export const inscripcionPublicaSchema = integranteSchema.extend({
+  unidadId: z.coerce.number({ error: "Unidad ejecutora inválida." }).int().positive("Unidad ejecutora inválida."),
   sistemaId: z.coerce.number({ error: "Seleccione un sistema administrativo." }).int().positive("Seleccione un sistema administrativo."),
   anexoIds: z
     .array(z.coerce.number().int().positive())

@@ -22,6 +22,7 @@ export type FilaInscripcion = {
   integrante: DatosIntegrante;
   anexo: { id: number; numero: string; titulo: string };
   sistema: string;
+  unidad: string;
   diferencias: DiferenciaDato[];
 };
 
@@ -155,7 +156,9 @@ export function TablaInscripciones({ filas }: { filas: FilaInscripcion[] }) {
                     <Link href={`/anexos/${f.anexo.id}`} className="font-medium text-slate-900 hover:text-primario">
                       {f.anexo.numero} · {f.anexo.titulo.length > 55 ? `${f.anexo.titulo.slice(0, 55)}…` : f.anexo.titulo}
                     </Link>
-                    <div className="text-slate-500">{f.sistema}</div>
+                    <div className="text-slate-500">
+                      <span className="font-medium text-slate-600">{f.unidad}</span> · {f.sistema}
+                    </div>
                   </div>
                 </td>
                 <td data-label="Estado" className="text-xs">

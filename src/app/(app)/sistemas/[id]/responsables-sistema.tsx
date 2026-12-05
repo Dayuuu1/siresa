@@ -43,11 +43,15 @@ type Dialogo =
 
 export function ResponsablesSistema({
   sistemaId,
+  unidadId,
+  unidadNombre,
   filas,
   puedeGestionar,
   puedeEliminar,
 }: {
   sistemaId: number;
+  unidadId: number;
+  unidadNombre: string;
   filas: FilaResponsable[];
   puedeGestionar: boolean;
   puedeEliminar: boolean;
@@ -61,7 +65,7 @@ export function ResponsablesSistema({
   return (
     <Tarjeta className="overflow-hidden">
       <TituloTarjeta
-        titulo="Responsables ante la Contraloría"
+        titulo={`Responsables ante la Contraloría · ${unidadNombre}`}
         descripcion="Formato de la plataforma: CÓDIGO-NOMBRES, APELLIDOS"
         acciones={
           puedeGestionar && (
@@ -209,7 +213,7 @@ export function ResponsablesSistema({
         </div>
       )}
 
-      {dialogo?.tipo === "agregar" && <ModalAgregar sistemaId={sistemaId} onCerrar={cerrar} />}
+      {dialogo?.tipo === "agregar" && <ModalAgregar sistemaId={sistemaId} unidadId={unidadId} onCerrar={cerrar} />}
       {dialogo?.tipo === "rol" && <ModalCambiarRol fila={dialogo.fila} onCerrar={cerrar} />}
       {dialogo?.tipo === "baja" && <ModalBaja fila={dialogo.fila} onCerrar={cerrar} />}
       {dialogo?.tipo === "designacion" && <ModalDesignacion fila={dialogo.fila} onCerrar={cerrar} />}
@@ -271,7 +275,7 @@ function conflictoDe(r: Resultado<unknown>): Conflicto | null {
 
 type PersonaOpcion = { id: number; nombreContraloria: string; cargo: string | null; activo?: boolean };
 
-function ModalAgregar({ sistemaId, onCerrar }: { sistemaId: number; onCerrar: () => void }) {
+function ModalAgregar({ sistemaId, unidadId, onCerrar }: { sistemaId: number; unidadId: number; onCerrar: () => void }) {
   const [pendiente, iniciar] = useTransition();
   const [persona, setPersona] = useState<PersonaOpcion | null>(null);
   const [nueva, setNueva] = useState(false);
@@ -283,6 +287,7 @@ function ModalAgregar({ sistemaId, onCerrar }: { sistemaId: number; onCerrar: ()
     if (!persona) return;
     fd.set("personaId", String(persona.id));
     fd.set("sistemaId", String(sistemaId));
+    fd.set("unidadId", String(unidadId));
     iniciar(async () => {
       const r = await asignarResponsableAction(fd);
       const c = conflictoDe(r);

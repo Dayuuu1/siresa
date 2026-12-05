@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Usuarios" };
 
 export default async function UsuariosPage() {
   const actor = await requireAdmin();
-  const [usuarios, sistemas] = await Promise.all([
+  const [usuarios, sistemas, unidades] = await Promise.all([
     prisma.user.findMany({
       orderBy: [{ activo: "desc" }, { name: "asc" }],
       select: {
@@ -19,9 +19,11 @@ export default async function UsuariosPage() {
         activo: true,
         ultimoAcceso: true,
         sistemas: { select: { sistemaId: true } },
+        unidades: { select: { unidadId: true } },
       },
     }),
     prisma.sistemaAdministrativo.findMany({ orderBy: { numero: "asc" }, select: { id: true, numero: true, nombre: true } }),
+    prisma.unidadEjecutora.findMany({ orderBy: { orden: "asc" }, select: { id: true, nombreCorto: true } }),
   ]);
 
   // Nunca se envía la contraseña (ni su hash) al cliente.
@@ -33,11 +35,12 @@ export default async function UsuariosPage() {
     activo: u.activo,
     ultimoAcceso: u.ultimoAcceso,
     sistemaIds: u.sistemas.map((s) => s.sistemaId).sort((a, b) => a - b),
+    unidadIds: u.unidades.map((x) => x.unidadId).sort((a, b) => a - b),
   }));
 
   return (
     <Tarjeta>
-      <GestionUsuarios usuarios={filas} sistemas={sistemas} actorId={actor.id} />
+      <GestionUsuarios usuarios={filas} sistemas={sistemas} unidades={unidades} actorId={actor.id} />
     </Tarjeta>
   );
 }
